@@ -111,7 +111,7 @@ Because the weights are yours to change, "good" is adjustable. A school that hat
 
 *Measured on [CPU / RAM / OS].*
 
-<img src="documentation/bench/components.png" alt="Score dropping over iterations" width="560">
+<img src="documentation/bench/components.png" alt="Score dropping over iterations" width="100%">
 
 *The score dropping as the "temperature" falls. Fast at the start, then slowly polishing.*
 
