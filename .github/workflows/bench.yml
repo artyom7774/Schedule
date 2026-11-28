@@ -1,0 +1,193 @@
+name: Bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      input:
+        description: "settings.json"
+        default: "src/files/test/test.json"
+
+      exp:
+        description: "Experiments (baseline kempe iters all)"
+        default: "all"
+
+      iterations:
+        description: "Iterations in the baseline run"
+        default: "100000000"
+
+      print_every:
+        description: "How often the solver prints a [PRINT] line"
+        default: "1000000"
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+  SHARDS: "16"
+  BENCH_TAG: "r${{ github.run_id }}"
+  BENCH_INPUT: ${{ inputs.input }}
+  BENCH_EXP: ${{ inputs.exp }}
+  BENCH_ITERATIONS: ${{ inputs.iterations }}
+  BENCH_PRINT: ${{ inputs.print_every }}
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build-solver:
+    name: Build
+
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install requirements
+        run: |
+          New-Item -ItemType Directory -Path "python" -Force | Out-Null
+          Copy-Item -Path "$env:pythonLocation\*" -Destination "python" -Recurse -Force
+
+          & "python\python.exe" -m pip install --upgrade pip
+          & "python\python.exe" -m pip install -r requirements.txt --no-warn-script-location
+
+      - name: Build solver
+        run: |
+          ./compile.bat
+
+          if (-not (Test-Path "src\modules\solve.exe")) {
+            throw "src\modules\solve.exe not found after build!"
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: solver-windows
+          path: src/modules/solve.exe
+
+  bench:
+    name: Bench ${{ matrix.shard }}
+
+    needs: build-solver
+    runs-on: windows-latest
+
+    timeout-minutes: 360
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt matplotlib numpy
+
+      - name: Download solver
+        uses: actions/download-artifact@v7
+        with:
+          name: solver-windows
+          path: src/modules
+
+      - name: Run
+        run: |
+          $exp = $env:BENCH_EXP -split " "
+
+          python bench.py `
+            --input $env:BENCH_INPUT `
+            --exp $exp `
+            --workers 1 `
+            --iterations $env:BENCH_ITERATIONS `
+            --print-every $env:BENCH_PRINT `
+            --tag $env:BENCH_TAG `
+            --shard "${{ matrix.shard }}/$env:SHARDS"
+
+          if ($LASTEXITCODE) { throw "Bench failed (code $LASTEXITCODE)" }
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: bench-shard-${{ matrix.shard }}
+          path: bench/logs
+          if-no-files-found: warn
+
+  merge:
+    name: Merge
+
+    needs: bench
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt matplotlib numpy
+
+      - name: Download solver
+        uses: actions/download-artifact@v7
+        with:
+          name: solver-windows
+          path: src/modules
+
+      - name: Download shards
+        uses: actions/download-artifact@v7
+        with:
+          pattern: bench-shard-*
+          path: bench/logs
+          merge-multiple: true
+
+      - name: Build plots
+        run: |
+          $exp = $env:BENCH_EXP -split " "
+
+          python bench.py `
+            --input $env:BENCH_INPUT `
+            --exp $exp `
+            --workers 1 `
+            --iterations $env:BENCH_ITERATIONS `
+            --print-every $env:BENCH_PRINT `
+            --tag $env:BENCH_TAG
+
+          if ($LASTEXITCODE) { throw "Bench failed (code $LASTEXITCODE)" }
+
+      - name: Summary
+        if: always()
+        run: |
+          if (Test-Path "bench\summary.csv") {
+            "### Bench summary" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            Get-Content "bench\summary.csv" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: bench-results
+          path: bench
+          if-no-files-found: warn
