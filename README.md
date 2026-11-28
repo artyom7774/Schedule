@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="documentation/logo.png" alt="SuperZavych" width="120">
+<img src="documentation/logo.png" alt="SuperZavych" width="100%">
 
 # SuperZavych
 
