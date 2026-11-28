@@ -1,0 +1,13 @@
+{
+    "equalLessons": 100,
+    "notEqualsLessonsCountOnDay": 5,
+    "lessonsEmptySlots": 250,
+    "daysByHard": 0,
+    "teacherFreeTime": 50,
+    "teacherSmallDay": 0,
+    "groupBonus": 0,
+    "lessonShiftCrossing": 0,
+    "profileGaps": 0,
+    "classroomPriority": 0,
+    "teacherLessonLimit": 0
+}

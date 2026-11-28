@@ -1,22 +1,43 @@
 name: Bench
 
 on:
+  push:
+    paths:
+      - "src/modules/solve/**"
+      - ".github/bench/**"
+      - ".github/workflows/Bench.yml"
+  pull_request:
+    paths:
+      - "src/modules/solve/**"
+      - ".github/bench/**"
+      - ".github/workflows/Bench.yml"
   workflow_dispatch:
     inputs:
+      # --- XHSTT bench ---
+      xhstt_iterations:
+        description: "[XHSTT] Iterations per run (full bench)"
+        default: "20000000"
+      xhstt_seeds:
+        description: "[XHSTT] Space-separated seeds"
+        default: "1"
+      xhstt_instances:
+        description: "[XHSTT] Files from bench/instances (space-separated); empty = all"
+        default: ""
+      run_xhstt_full:
+        description: "[XHSTT] Run full bench (not only smoke)"
+        type: boolean
+        default: false
       input:
-        description: "settings.json"
+        description: "[Bench] settings.json"
         default: "src/files/test/test.json"
-
       exp:
-        description: "Experiments (baseline kempe iters all)"
+        description: "[Bench] Experiments (baseline kempe iters all)"
         default: "all"
-
       iterations:
-        description: "Iterations in the baseline run"
+        description: "[Bench] Iterations in the baseline run"
         default: "100000000"
-
       print_every:
-        description: "How often the solver prints a [PRINT] line"
+        description: "[Bench] How often the solver prints a [PRINT] line"
         default: "1000000"
 
 permissions:
@@ -31,17 +52,118 @@ env:
   BENCH_EXP: ${{ inputs.exp }}
   BENCH_ITERATIONS: ${{ inputs.iterations }}
   BENCH_PRINT: ${{ inputs.print_every }}
-
-defaults:
-  run:
-    shell: pwsh
+  SOLVE_DIR: src/modules/solve
+  BENCH_DIR: .github/bench
 
 jobs:
+  xhstt-smoke:
+    name: XHSTT build + smoke test (tiny.xml)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build solver
+        run: |
+          if [ -d "$SOLVE_DIR" ]; then
+            SRC="$(ls "$SOLVE_DIR"/*.cpp | head -n1)"
+            echo "building $SRC"
+            (cd "$SOLVE_DIR" && g++ -O3 -std=c++17 -o solve "$(basename "$SRC")")
+          else
+            echo "$SOLVE_DIR is a prebuilt binary"; chmod +x "$SOLVE_DIR"
+          fi
+
+      - name: Syntax check
+        run: |
+          python3 -m py_compile "$BENCH_DIR/xhstt2settings.py" "$BENCH_DIR/settings2xhstt.py"
+          bash -n "$BENCH_DIR/run_bench.sh"
+
+      - name: Smoke run on tiny.xml
+        run: |
+          ITER=200000 OUT="$RUNNER_TEMP/smoke" "$BENCH_DIR/run_bench.sh" "$BENCH_DIR/instances/tiny.xml"
+
+      - name: Check smoke results
+        run: |
+          python3 - "$RUNNER_TEMP/smoke/results.csv" <<'PY'
+          import csv, sys
+          rows = list(csv.DictReader(open(sys.argv[1])))
+          assert rows, "results.csv is empty"
+          for r in rows:
+              print(r)
+              assert r["hseval"] != "solver_failed", "solver failed"
+              assert r["unplaced"] in ("0", ""), f"unplaced lessons: {r['unplaced']}"
+              assert r["clashes"] == "0", f"clashes: {r['clashes']}"
+              assert r["unassigned_duration"] == "0", "unassigned duration"
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xhstt-smoke-results
+          path: ${{ runner.temp }}/smoke
+
+  xhstt-bench:
+    name: XHSTT full bench
+    needs: xhstt-smoke
+    if: github.event_name == 'workflow_dispatch' && inputs.run_xhstt_full
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build solver
+        run: |
+          if [ -d "$SOLVE_DIR" ]; then
+            SRC="$(ls "$SOLVE_DIR"/*.cpp | head -n1)"
+            (cd "$SOLVE_DIR" && g++ -O3 -std=c++17 -o solve "$(basename "$SRC")")
+          else
+            chmod +x "$SOLVE_DIR"
+          fi
+
+      - name: Run bench
+        env:
+          ITER: ${{ inputs.xhstt_iterations }}
+          SEEDS: ${{ inputs.xhstt_seeds }}
+          OUT: ${{ github.workspace }}/bench-results
+        run: |
+          if [ -n "${{ inputs.xhstt_instances }}" ]; then
+            FILES=()
+            for f in ${{ inputs.xhstt_instances }}; do FILES+=("$BENCH_DIR/instances/$f"); done
+            "$BENCH_DIR/run_bench.sh" "${FILES[@]}"
+          else
+            "$BENCH_DIR/run_bench.sh"
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## XHSTT bench"
+            echo
+            echo '```csv'
+            cat bench-results/results.csv 2>/dev/null || echo "no results"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xhstt-bench-results
+          path: bench-results
+
   build-solver:
-    name: Build
-
+    name: Build (Windows)
     runs-on: windows-latest
-
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -75,17 +197,16 @@ jobs:
 
   bench:
     name: Bench ${{ matrix.shard }}
-
     needs: build-solver
     runs-on: windows-latest
-
     timeout-minutes: 360
-
+    defaults:
+      run:
+        shell: pwsh
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -129,11 +250,12 @@ jobs:
           if-no-files-found: warn
 
   merge:
-    name: Merge
-
+    name: Merge (Windows)
     needs: bench
     runs-on: windows-latest
-
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - name: Checkout
         uses: actions/checkout@v5

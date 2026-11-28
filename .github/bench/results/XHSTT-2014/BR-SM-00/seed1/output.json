@@ -1,0 +1,2518 @@
+{
+    "1 А": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0032",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0056",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0044",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0014",
+                "teachers": [
+                    "T4"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0092",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0080",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0068",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0056",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0032",
+                "teachers": [
+                    "T8"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0044",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0092",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0001",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0056",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0116",
+                "teachers": [
+                    "T23"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0080",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0001",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0020",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0068",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0092",
+                "teachers": [
+                    "T18"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0020",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0108",
+                "teachers": [
+                    "T22"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0080",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0068",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0001",
+                "teachers": [
+                    "T1"
+                ]
+            }
+        ]
+    ],
+    "1 Б": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0093",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0081",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0069",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0057",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0006",
+                "teachers": [
+                    "T2"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0117",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0033",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0093",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0069",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0109",
+                "teachers": [
+                    "T22"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0081",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0117",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0045",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0093",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0002",
+                "teachers": [
+                    "T1"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0033",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0057",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0002",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0045",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0029",
+                "teachers": [
+                    "T7"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0029",
+                "teachers": [
+                    "T7"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0069",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0057",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0002",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0081",
+                "teachers": [
+                    "T16"
+                ]
+            }
+        ]
+    ],
+    "1 В": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0058",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0034",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0007",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0070",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0094",
+                "teachers": [
+                    "T18"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0082",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0070",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0110",
+                "teachers": [
+                    "T22"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0118",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0094",
+                "teachers": [
+                    "T18"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0058",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0046",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0007",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0070",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0034",
+                "teachers": [
+                    "T8"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0007",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0082",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0046",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0094",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0118",
+                "teachers": [
+                    "T23"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0058",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0082",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0030",
+                "teachers": [
+                    "T7"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0030",
+                "teachers": [
+                    "T7"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0007",
+                "teachers": [
+                    "T2"
+                ]
+            }
+        ]
+    ],
+    "1 Г": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0071",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0095",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0059",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0047",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0015",
+                "teachers": [
+                    "T4"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0013",
+                "teachers": [
+                    "T3"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0119",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0083",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0095",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0071",
+                "teachers": [
+                    "T14"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0035",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0083",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0059",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0047",
+                "teachers": [
+                    "T10"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0095",
+                "teachers": [
+                    "T18"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0013",
+                "teachers": [
+                    "T3"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0013",
+                "teachers": [
+                    "T3"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0035",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0031",
+                "teachers": [
+                    "T7"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0059",
+                "teachers": [
+                    "T12"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0119",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0031",
+                "teachers": [
+                    "T7"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0111",
+                "teachers": [
+                    "T22"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0083",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0071",
+                "teachers": [
+                    "T14"
+                ]
+            }
+        ]
+    ],
+    "1 Д": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0041",
+                "teachers": [
+                    "T9"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0120",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0096",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0074",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0048",
+                "teachers": [
+                    "T10"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0041",
+                "teachers": [
+                    "T9"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0060",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0021",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0008",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0084",
+                "teachers": [
+                    "T16"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0096",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0060",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0084",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0120",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0008",
+                "teachers": [
+                    "T2"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0060",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0074",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0084",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0008",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0048",
+                "teachers": [
+                    "T10"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0074",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0060",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0008",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0021",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0016",
+                "teachers": [
+                    "T5"
+                ]
+            }
+        ]
+    ],
+    "1 Е": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0085",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0075",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0042",
+                "teachers": [
+                    "T9"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0121",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0061",
+                "teachers": [
+                    "T12"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0061",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0097",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0003",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0085",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0075",
+                "teachers": [
+                    "T15"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0049",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0003",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0121",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0075",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0042",
+                "teachers": [
+                    "T9"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0049",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0022",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0097",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0061",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0003",
+                "teachers": [
+                    "T1"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0085",
+                "teachers": [
+                    "T16"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0022",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0003",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0017",
+                "teachers": [
+                    "T5"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0061",
+                "teachers": [
+                    "T12"
+                ]
+            }
+        ]
+    ],
+    "1 Ж": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0076",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0043",
+                "teachers": [
+                    "T9"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0086",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0098",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0122",
+                "teachers": [
+                    "T23"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0076",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0004",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0062",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0023",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0122",
+                "teachers": [
+                    "T23"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0086",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0050",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0098",
+                "teachers": [
+                    "T18"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0004",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0062",
+                "teachers": [
+                    "T12"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0086",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0050",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0062",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0004",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0076",
+                "teachers": [
+                    "T15"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0004",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0018",
+                "teachers": [
+                    "T5"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0023",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0062",
+                "teachers": [
+                    "T12"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0043",
+                "teachers": [
+                    "T9"
+                ]
+            }
+        ]
+    ],
+    "1 З": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0123",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0051",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0077",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0036",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0087",
+                "teachers": [
+                    "T17"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0005",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0077",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0036",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0063",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0005",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0099",
+                "teachers": [
+                    "T19"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0099",
+                "teachers": [
+                    "T19"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0063",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0051",
+                "teachers": [
+                    "T11"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0005",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0063",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0077",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0123",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0024",
+                "teachers": [
+                    "T6"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0063",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0005",
+                "teachers": [
+                    "T1"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0019",
+                "teachers": [
+                    "T5"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0087",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0024",
+                "teachers": [
+                    "T6"
+                ]
+            }
+        ]
+    ],
+    "1 И": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0052",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0088",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0124",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0009",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0078",
+                "teachers": [
+                    "T15"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0088",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0064",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0100",
+                "teachers": [
+                    "T20"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0078",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0025",
+                "teachers": [
+                    "T6"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0124",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0037",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0025",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0052",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0064",
+                "teachers": [
+                    "T13"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0064",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0037",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0009",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0078",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0104",
+                "teachers": [
+                    "T21"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0112",
+                "teachers": [
+                    "T22"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0100",
+                "teachers": [
+                    "T20"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0064",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0009",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ]
+    ],
+    "1 К": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0105",
+                "teachers": [
+                    "T21"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0010",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0053",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0038",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0026",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0079",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0113",
+                "teachers": [
+                    "T22"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0101",
+                "teachers": [
+                    "T20"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0010",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0026",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0065",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0038",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0079",
+                "teachers": [
+                    "T15"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0079",
+                "teachers": [
+                    "T15"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0125",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0065",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0053",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0010",
+                "teachers": [
+                    "T2"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0010",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0065",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0125",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0101",
+                "teachers": [
+                    "T20"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ]
+    ],
+    "1 Л": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0090",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0072",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0106",
+                "teachers": [
+                    "T21"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0054",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0039",
+                "teachers": [
+                    "T8"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0072",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0114",
+                "teachers": [
+                    "T22"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0126",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0102",
+                "teachers": [
+                    "T20"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0066",
+                "teachers": [
+                    "T13"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0066",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0011",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0039",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0027",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0126",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0090",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0054",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0027",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0072",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0011",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0102",
+                "teachers": [
+                    "T20"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0066",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ]
+    ],
+    "1 М": [
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0012",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0107",
+                "teachers": [
+                    "T21"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0040",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0091",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0055",
+                "teachers": [
+                    "T11"
+                ]
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0115",
+                "teachers": [
+                    "T22"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0091",
+                "teachers": [
+                    "T17"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0067",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0040",
+                "teachers": [
+                    "T8"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0028",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0067",
+                "teachers": [
+                    "T13"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0055",
+                "teachers": [
+                    "T11"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0012",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0028",
+                "teachers": [
+                    "T6"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0012",
+                "teachers": [
+                    "T2"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0127",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0103",
+                "teachers": [
+                    "T20"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ],
+        [
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0103",
+                "teachers": [
+                    "T20"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0127",
+                "teachers": [
+                    "T23"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "S0073",
+                "teachers": [
+                    "T14"
+                ]
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            },
+            {
+                "classrooms": [],
+                "extra": [],
+                "subject": "#",
+                "teachers": []
+            }
+        ]
+    ]
+}

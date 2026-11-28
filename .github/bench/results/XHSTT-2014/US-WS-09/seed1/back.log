@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/artyom/Desktop/Schedule/Schedule/.github/bench/settings2xhstt.py", line 159, in <module>
+    main()
+    ~~~~^^
+  File "/home/artyom/Desktop/Schedule/Schedule/.github/bench/settings2xhstt.py", line 67, in main
+    for cn, days in sol.items():
+                    ^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'items'
