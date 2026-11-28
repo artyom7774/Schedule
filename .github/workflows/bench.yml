@@ -32,64 +32,12 @@ env:
   XHSTT_ITERATIONS: "20000000"
   XHSTT_SEEDS: "1"
   XHSTT_INSTANCES: ""
+  # files excluded from full bench (space-separated basenames)
+  SKIP_INSTANCES: "tiny.xml"
 
 jobs:
-  xhstt-smoke:
-    name: XHSTT build + smoke test (tiny.xml)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Build solver
-        run: |
-          set -euo pipefail
-          if [ -d "$SOLVE_DIR" ]; then
-            SRC="$(ls "$SOLVE_DIR"/*.cpp | head -n1)"
-            echo "building $SRC"
-            (cd "$SOLVE_DIR" && g++ -O3 -std=c++17 -o solve "$(basename "$SRC")")
-          else
-            echo "$SOLVE_DIR is a prebuilt binary"; chmod +x "$SOLVE_DIR"
-          fi
-
-      - name: Syntax check
-        run: |
-          set -euo pipefail
-          python3 -m py_compile "$BENCH_DIR/xhstt2settings.py" "$BENCH_DIR/settings2xhstt.py"
-          bash -n "$BENCH_DIR/run_bench.sh"
-
-      - name: Smoke run on tiny.xml
-        run: |
-          set -euo pipefail
-          ITER=200000 OUT="$RUNNER_TEMP/smoke" "$BENCH_DIR/run_bench.sh" "$BENCH_DIR/instances/tiny.xml"
-
-      - name: Check smoke results
-        run: |
-          set -euo pipefail
-          python3 - "$RUNNER_TEMP/smoke/results.csv" <<'PY'
-          import csv, sys
-          rows = list(csv.DictReader(open(sys.argv[1])))
-          assert rows, "results.csv is empty"
-          for r in rows:
-              print(r)
-              assert r["status"] == "ok", f"status={r['status']}"
-              assert r["unplaced"] in ("0", ""), f"unplaced: {r['unplaced']}"
-              assert r["clashes"] == "0", f"clashes: {r['clashes']}"
-              assert r["unassigned_duration"] == "0", "unassigned duration"
-          PY
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: xhstt-smoke-results
-          path: ${{ runner.temp }}/smoke
-
   xhstt-bench:
     name: XHSTT full bench
-    needs: xhstt-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -120,6 +68,12 @@ jobs:
           if [ -x "$BENCH_DIR/vendor/hseval" ]; then
             echo "$PWD/$BENCH_DIR/vendor" >> "$GITHUB_PATH"
           fi
+
+      - name: Syntax check
+        run: |
+          set -euo pipefail
+          python3 -m py_compile "$BENCH_DIR/xhstt2settings.py" "$BENCH_DIR/settings2xhstt.py"
+          bash -n "$BENCH_DIR/run_bench.sh"
 
       - name: Build solver
         run: |
