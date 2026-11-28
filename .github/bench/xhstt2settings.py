@@ -445,6 +445,7 @@ def convert(inst, args):
 
     outdir = os.path.join(args.out, re.sub(r'[^\w.-]', '_', iid))
     os.makedirs(outdir, exist_ok=True)
+    print(f'OUTDIR={outdir}')
     with open(os.path.join(outdir, 'settings.json'), 'w', encoding='utf-8') as f:
         json.dump(settings, f, ensure_ascii=False)
     with open(os.path.join(outdir, 'mapping.json'), 'w', encoding='utf-8') as f:

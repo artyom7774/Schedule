@@ -185,7 +185,6 @@ jobs:
 
               hv = (r.get("hseval") or "").strip()
               if hv == "":
-                  # HSEval not installed; column empty by design
                   pass
               elif hv in ("HSEVAL_ERROR", "HSEVAL_UNPARSED"):
                   bad.append(f"{inst}: hseval={hv}")

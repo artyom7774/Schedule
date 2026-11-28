@@ -76,7 +76,7 @@ for xml in "${INSTANCES[@]}"; do
         > "$convert_log" 2>&1; then
     echo "[$inst] convert FAILED; see $convert_log" >&2
     for seed in $SEEDS; do
-      echo "$inst,$seed,,solver_failed,,,n/a,,solver_failed,0,0" >> "$CSV"
+      echo "$inst,$seed,,,,,,,solver_failed,0,0" >> "$CSV"
     done
     n_solver_failed=$((n_solver_failed + 1))
     failed_ids+=("$inst")
@@ -84,11 +84,11 @@ for xml in "${INSTANCES[@]}"; do
     continue
   fi
 
-  # 3) невыразим в модели / вырожден
+  # 3) невыразим / вырожден
   if grep -q 'STATUS=UNSUPPORTED' "$convert_log" 2>/dev/null; then
     echo "[$inst] UNSUPPORTED: model limitation" >&2
     for seed in $SEEDS; do
-      echo "$inst,$seed,,0,,0,0,,unsupported,0,0" >> "$CSV"
+      echo "$inst,$seed,,,,,,,unsupported,0,0" >> "$CSV"
     done
     n_unsupported=$((n_unsupported + 1))
     unsupported_ids+=("$inst")
@@ -97,7 +97,7 @@ for xml in "${INSTANCES[@]}"; do
   if grep -q 'STATUS=DEGENERATE' "$convert_log" 2>/dev/null; then
     echo "[$inst] DEGENERATE: converter produced empty settings.json" >&2
     for seed in $SEEDS; do
-      echo "$inst,$seed,,0,,0,0,,degenerate,0,0" >> "$CSV"
+      echo "$inst,$seed,,,,,,,degenerate,0,0" >> "$CSV"
     done
     n_degenerate=$((n_degenerate + 1))
     degenerate_ids+=("$inst")
@@ -111,17 +111,41 @@ for xml in "${INSTANCES[@]}"; do
   events="${events:-0}"
   skipped_events="${skipped_events:-0}"
 
-  settings_json="$OUT/$inst/settings.json"
-  if [ ! -f "$settings_json" ]; then
+  # 4b) locate settings.json: OUTDIR hint -> filename -> find
+  settings_json=""
+  if [ -f "$convert_log" ] && grep -q '^OUTDIR=' "$convert_log"; then
+    outdir="$(grep -E '^OUTDIR=' "$convert_log" | tail -1 | cut -d= -f2- | tr -d '\r')"
+    if [ -n "$outdir" ] && [ -f "$outdir/settings.json" ]; then
+      settings_json="$outdir/settings.json"
+    fi
+  fi
+  if [ -z "$settings_json" ] && [ -f "$OUT/$inst/settings.json" ]; then
+    settings_json="$OUT/$inst/settings.json"
+  fi
+  if [ -z "$settings_json" ]; then
+    settings_json="$(find "$OUT" -maxdepth 2 -name settings.json 2>/dev/null | head -1)"
+  fi
+
+  if [ -z "$settings_json" ] || [ ! -f "$settings_json" ]; then
     echo "[$inst] settings.json missing after convert" >&2
+    if [ -f "$convert_log" ]; then
+      echo "[$inst]   convert.log: exists ($(wc -l < "$convert_log") lines)" >&2
+      head -10 "$convert_log" >&2
+    else
+      echo "[$inst]   convert.log: MISSING at $convert_log" >&2
+    fi
+    echo "[$inst]   find $OUT -maxdepth 2 -name settings.json:" >&2
+    find "$OUT" -maxdepth 2 -name settings.json >&2 || true
     for seed in $SEEDS; do
-      echo "$inst,$seed,,solver_failed,,,n/a,,solver_failed,$events,$skipped_events" >> "$CSV"
+      echo "$inst,$seed,,,,,,,solver_failed,$events,$skipped_events" >> "$CSV"
     done
     n_solver_failed=$((n_solver_failed + 1))
     failed_ids+=("$inst")
     fail=1
     continue
   fi
+  outdir="$(dirname "$settings_json")"
+  echo "[$inst] settings.json: $settings_json"
 
   # 5) прогон по seed
   for seed in $SEEDS; do
@@ -131,7 +155,7 @@ for xml in "${INSTANCES[@]}"; do
                     --iters "$ITER" --seed "$seed" \
                     > "$log" 2>&1; then
       echo "[$inst seed=$seed] solver FAILED; see $log" >&2
-      echo "$inst,$seed,,solver_failed,,,n/a,,solver_failed,$events,$skipped_events" >> "$CSV"
+      echo "$inst,$seed,,,,,,,solver_failed,$events,$skipped_events" >> "$CSV"
       n_solver_failed=$((n_solver_failed + 1))
       failed_ids+=("$inst")
       fail=1
@@ -161,7 +185,6 @@ for xml in "${INSTANCES[@]}"; do
             > "$out_xml" 2> "$s2x_log"; then
         hv_raw=""
         if hv_raw="$("$HSEVAL_BIN" "$xml" "$out_xml" 2>&1)"; then
-          # HSEval печатает число нарушений; берём последнее число в выводе
           hseval="$(printf '%s\n' "$hv_raw" | grep -oE '\b[0-9]+\b' | tail -1 || true)"
           if [ -z "$hseval" ]; then
             echo "[$inst seed=$seed] hseval output unparsable; raw tail:" >&2
