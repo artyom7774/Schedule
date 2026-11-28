@@ -3,14 +3,20 @@ name: Bench
 on:
   push:
     paths:
-      - "src/modules/solve/**"
+      - "src/modules/solve.cpp"
+      - "src/modules/libs/**"
+      - "compile.sh"
+      - "compile.bat"
       - ".github/bench/**"
-      - ".github/workflows/Bench.yml"
+      - ".github/workflows/bench.yml"
   pull_request:
     paths:
-      - "src/modules/solve/**"
+      - "src/modules/solve.cpp"
+      - "src/modules/libs/**"
+      - "compile.sh"
+      - "compile.bat"
       - ".github/bench/**"
-      - ".github/workflows/Bench.yml"
+      - ".github/workflows/bench.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +33,8 @@ env:
   BENCH_ITERATIONS: "100000000"
   BENCH_PRINT: "1000000"
 
-  SOLVE_DIR: src/modules/solve
+  # бинарник, который собирает compile.sh (src/modules/solve.cpp -> src/modules/solve)
+  SOLVER: src/modules/solve
   BENCH_DIR: .github/bench
   XHSTT_ITERATIONS: "20000000"
   XHSTT_SEEDS: "1"
@@ -78,12 +85,8 @@ jobs:
       - name: Build solver
         run: |
           set -euo pipefail
-          if [ -d "$SOLVE_DIR" ]; then
-            SRC="$(ls "$SOLVE_DIR"/*.cpp | head -n1)"
-            (cd "$SOLVE_DIR" && g++ -O3 -std=c++17 -o solve "$(basename "$SRC")")
-          else
-            chmod +x "$SOLVE_DIR"
-          fi
+          bash compile.sh
+          test -x "$SOLVER"
 
       - name: Run bench
         env:
@@ -124,7 +127,7 @@ jobs:
               print(f"  {st:14s} {len(insts):3d} instance(s): {', '.join(insts)}")
 
           bad = []
-          for st in ("solver_failed", "unparsed", "degenerate", "hseval_error"):
+          for st in ("convert_failed", "solver_failed", "s2x_failed", "unparsed", "degenerate", "hseval_error"):
               for r in by_status.get(st, []):
                   bad.append(f"{r['instance']}: status={st}")
 
@@ -144,7 +147,9 @@ jobs:
                   bad.append(f"{inst}: hseval={hv}")
               else:
                   try:
-                      if int(hv) != 0:
+                      # пропущенные конвертером события HSEval видит как неназначенные -> ноль ждём
+                      # только там, где skipped_events == 0
+                      if int(hv) != 0 and (r.get("skipped_events") or "0") == "0":
                           bad.append(f"{inst}: hseval={hv} (expected 0)")
                   except ValueError:
                       bad.append(f"{inst}: hseval not numeric ({hv!r})")

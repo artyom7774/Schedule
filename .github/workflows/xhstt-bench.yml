@@ -3,12 +3,16 @@ name: xhstt-bench
 on:
   push:
     paths:
-      - "src/modules/solve/**"
+      - "src/modules/solve.cpp"
+      - "src/modules/libs/**"
+      - "compile.sh"
       - ".github/bench/**"
       - ".github/workflows/xhstt-bench.yml"
   pull_request:
     paths:
-      - "src/modules/solve/**"
+      - "src/modules/solve.cpp"
+      - "src/modules/libs/**"
+      - "compile.sh"
       - ".github/bench/**"
       - ".github/workflows/xhstt-bench.yml"
   workflow_dispatch:
@@ -24,7 +28,8 @@ on:
         default: ""
 
 env:
-  SOLVE_DIR: src/modules/solve
+  # бинарник, который собирает compile.sh (src/modules/solve.cpp -> src/modules/solve)
+  SOLVER: src/modules/solve
   BENCH_DIR: .github/bench
 
 jobs:
@@ -40,13 +45,9 @@ jobs:
 
       - name: Build solver
         run: |
-          if [ -d "$SOLVE_DIR" ]; then
-            SRC="$(ls "$SOLVE_DIR"/*.cpp | head -n1)"
-            echo "building $SRC"
-            (cd "$SOLVE_DIR" && g++ -O3 -std=c++17 -o solve "$(basename "$SRC")")
-          else
-            echo "$SOLVE_DIR is a prebuilt binary"; chmod +x "$SOLVE_DIR"
-          fi
+          set -euo pipefail
+          bash compile.sh
+          test -x "$SOLVER"
 
       - name: Syntax check
         run: |
@@ -65,7 +66,7 @@ jobs:
           assert rows, "results.csv is empty"
           for r in rows:
               print(r)
-              assert r["hseval"] != "solver_failed", "solver failed"
+              assert r["status"] == "ok", f"status: {r['status']}"
               assert r["unplaced"] in ("0", ""), f"unplaced lessons: {r['unplaced']}"
               assert r["clashes"] == "0", f"clashes: {r['clashes']}"
               assert r["unassigned_duration"] == "0", "unassigned duration"
@@ -92,22 +93,22 @@ jobs:
 
       - name: Build solver
         run: |
-          if [ -d "$SOLVE_DIR" ]; then
-            SRC="$(ls "$SOLVE_DIR"/*.cpp | head -n1)"
-            (cd "$SOLVE_DIR" && g++ -O3 -std=c++17 -o solve "$(basename "$SRC")")
-          else
-            chmod +x "$SOLVE_DIR"
-          fi
+          set -euo pipefail
+          bash compile.sh
+          test -x "$SOLVER"
 
       - name: Run bench
         env:
           ITER: ${{ inputs.iterations }}
           SEEDS: ${{ inputs.seeds }}
+          INSTANCES: ${{ inputs.instances }}
           OUT: ${{ github.workspace }}/bench-results
+          SKIP_INSTANCES: "tiny.xml"
         run: |
-          if [ -n "${{ inputs.instances }}" ]; then
+          set -euo pipefail
+          if [ -n "$INSTANCES" ]; then
             FILES=()
-            for f in ${{ inputs.instances }}; do FILES+=("$BENCH_DIR/instances/$f"); done
+            for f in $INSTANCES; do FILES+=("$BENCH_DIR/instances/$f"); done
             "$BENCH_DIR/run_bench.sh" "${FILES[@]}"
           else
             "$BENCH_DIR/run_bench.sh"
@@ -129,3 +130,4 @@ jobs:
         with:
           name: bench-results
           path: bench-results
+          

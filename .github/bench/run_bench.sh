@@ -1,17 +1,50 @@
 #!/usr/bin/env bash
 # .github/bench/run_bench.sh
+#
+# XHSTT-бенч:  xhstt2settings.py -> solve -> settings2xhstt.py -> (hseval)
+#
+# Параметры (env):
+#   ITER            число итераций солвера          (по умолчанию 10000000)
+#   SEEDS           seed'ы через пробел             (по умолчанию "1")
+#   OUT             куда писать результаты          (по умолчанию bench-results)
+#   SOLVER          путь к бинарнику solve          (по умолчанию <repo>/src/modules/solve)
+#   WEIGHTS         json с весами для --weights     (по умолчанию bench/weights_xhstt.json)
+#   SKIP_INSTANCES  basename'ы файлов, которые не берём при запуске без аргументов
+#   HSEVAL_BIN      путь к hseval (иначе ищется в PATH и в bench/vendor)
+#
+# Аргументы: пути к .xml-архивам. Без аргументов берутся все bench/instances/*.xml.
+#
+# Раскладка результатов:
+#   $OUT/results.csv, results-supported.csv, summary.txt
+#   $OUT/<архив>/convert.log
+#   $OUT/<архив>/<инстанс>/{settings.json,mapping.json}
+#   $OUT/<архив>/<инстанс>/seed<N>/{solver.log,output.json,metrics.json,back.log,solution.xml}
 set -euo pipefail
 
 ITER="${ITER:-10000000}"
 SEEDS="${SEEDS:-1}"
 OUT="${OUT:-bench-results}"
+SKIP_INSTANCES="${SKIP_INSTANCES:-}"
 
 BENCH_DIR="$(cd "$(dirname "$0")" && pwd)"
-SOLVE_DIR="${SOLVE_DIR:-src/modules/solve}"
-SOLVER="$SOLVE_DIR/solve"
+REPO_ROOT="$(cd "$BENCH_DIR/../.." && pwd)"
+SOLVER="${SOLVER:-$REPO_ROOT/src/modules/solve}"
+WEIGHTS="${WEIGHTS:-$BENCH_DIR/weights_xhstt.json}"
 INSTANCES_DIR="$BENCH_DIR/instances"
 
-# resolve HSEval binary
+if [ ! -f "$SOLVER" ] || [ ! -x "$SOLVER" ]; then
+  echo "solver not found or not executable: $SOLVER" >&2
+  echo "  build it first: bash compile.sh  (g++ -std=c++17 -O3 src/modules/solve.cpp -o src/modules/solve)" >&2
+  exit 1
+fi
+
+weights_args=()
+if [ -f "$WEIGHTS" ]; then
+  weights_args=(--weights "$WEIGHTS")
+  echo "weights: $WEIGHTS"
+fi
+
+# --- HSEval (необязателен) ---
 HSEVAL_BIN="${HSEVAL_BIN:-}"
 if [ -z "$HSEVAL_BIN" ]; then
   if command -v hseval >/dev/null 2>&1; then
@@ -20,21 +53,36 @@ if [ -z "$HSEVAL_BIN" ]; then
     HSEVAL_BIN="$BENCH_DIR/vendor/hseval"
   fi
 fi
-
 hseval_available=0
-if [ -n "$HSEVAL_BIN" ] && [ -x "$HSEVAL_BIN" ] && [ -f "$BENCH_DIR/settings2xhstt.py" ]; then
+if [ -n "$HSEVAL_BIN" ] && [ -x "$HSEVAL_BIN" ]; then
   hseval_available=1
-  echo "hseval: $HSEVAL_BIN (via settings2xhstt.py)"
+  echo "hseval: $HSEVAL_BIN"
 else
-  echo "hseval: NOT available (missing binary or settings2xhstt.py)"
+  echo "hseval: NOT available (column left empty)"
 fi
 
-# 1) какие инстансы запускаем
+# --- какие архивы запускаем ---
+is_skipped() {
+  local b s
+  b="$(basename "$1")"
+  for s in $SKIP_INSTANCES; do
+    [ "$s" = "$b" ] && return 0
+  done
+  return 1
+}
+
+INSTANCES=()
 if [ "$#" -gt 0 ]; then
   INSTANCES=("$@")
 else
   shopt -s nullglob
-  INSTANCES=("$INSTANCES_DIR"/*.xml)
+  for f in "$INSTANCES_DIR"/*.xml; do
+    if is_skipped "$f"; then
+      echo "skip (SKIP_INSTANCES): $(basename "$f")"
+      continue
+    fi
+    INSTANCES+=("$f")
+  done
   shopt -u nullglob
 fi
 if [ "${#INSTANCES[@]}" -eq 0 ]; then
@@ -43,19 +91,28 @@ if [ "${#INSTANCES[@]}" -eq 0 ]; then
 fi
 
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
 CSV="$OUT/results.csv"
 CSV_OK="$OUT/results-supported.csv"
 SUMMARY="$OUT/summary.txt"
 
-CSV_HEADER="instance,seed,time_s,unplaced,total,clashes,unassigned_duration,hseval,status,events,skipped_events"
+CSV_HEADER="instance,seed,time_s,unplaced,moves,total,clashes,unavail_violations,unassigned_duration,hseval,status,events,skipped_events"
 echo "$CSV_HEADER" > "$CSV"
 echo "$CSV_HEADER" > "$CSV_OK"
+
+# add_row inst seed time unplaced moves total clashes unav unassigned hseval status events skipped
+add_row() {
+  local IFS=,
+  echo "$*" >> "$CSV"
+}
 
 fail=0
 n_ok=0
 n_unsupported=0
 n_degenerate=0
+n_convert_failed=0
 n_solver_failed=0
+n_s2x_failed=0
 n_unparsed=0
 n_hseval_error=0
 hseval_zero=0
@@ -64,187 +121,211 @@ unsupported_ids=()
 degenerate_ids=()
 failed_ids=()
 
+# unplaced moves total из metrics.json
+read_metrics() {
+  python3 - "$1" <<'PY'
+import json, sys
+try:
+    m = json.load(open(sys.argv[1], encoding="utf-8"))
+    print(m["unplaced"], m["moves"], round(float(m["total"]), 2))
+except Exception:
+    print("? ? ?")
+PY
+}
+
 for xml in "${INSTANCES[@]}"; do
-  [ -f "$xml" ] || { echo "missing instance: $xml" >&2; exit 1; }
-  inst="$(basename "$xml" .xml)"
-  inst_out="$OUT/$inst"
-  mkdir -p "$inst_out"
-  convert_log="$inst_out/convert.log"
+  [ -f "$xml" ] || { echo "missing instance file: $xml" >&2; exit 1; }
+  stem="$(basename "$xml" .xml)"
+  arch_out="$OUT/$stem"
+  mkdir -p "$arch_out"
+  convert_log="$arch_out/convert.log"
 
-  # 2) конвертация
-  if ! python3 "$BENCH_DIR/xhstt2settings.py" "$xml" --out "$OUT" \
-        > "$convert_log" 2>&1; then
-    echo "[$inst] convert FAILED; see $convert_log" >&2
+  # 1) конвертация: архив -> <arch_out>/<instance>/{settings.json,mapping.json}
+  if ! python3 "$BENCH_DIR/xhstt2settings.py" "$xml" --out "$arch_out" > "$convert_log" 2>&1; then
+    echo "[$stem] convert FAILED; tail of $convert_log:" >&2
+    tail -n 20 "$convert_log" >&2
     for seed in $SEEDS; do
-      echo "$inst,$seed,,,,,,,solver_failed,0,0" >> "$CSV"
+      add_row "$stem" "$seed" "" "" "" "" "" "" "" "" convert_failed 0 0
     done
-    n_solver_failed=$((n_solver_failed + 1))
-    failed_ids+=("$inst")
+    n_convert_failed=$((n_convert_failed + 1))
+    failed_ids+=("$stem")
     fail=1
     continue
   fi
 
-  # 3) невыразим / вырожден
-  if grep -q 'STATUS=UNSUPPORTED' "$convert_log" 2>/dev/null; then
-    echo "[$inst] UNSUPPORTED: model limitation" >&2
-    for seed in $SEEDS; do
-      echo "$inst,$seed,,,,,,,unsupported,0,0" >> "$CSV"
-    done
-    n_unsupported=$((n_unsupported + 1))
-    unsupported_ids+=("$inst")
-    continue
-  fi
-  if grep -q 'STATUS=DEGENERATE' "$convert_log" 2>/dev/null; then
-    echo "[$inst] DEGENERATE: converter produced empty settings.json" >&2
-    for seed in $SEEDS; do
-      echo "$inst,$seed,,,,,,,degenerate,0,0" >> "$CSV"
-    done
-    n_degenerate=$((n_degenerate + 1))
-    degenerate_ids+=("$inst")
+  shopt -s nullglob
+  inst_dirs=("$arch_out"/*/)
+  shopt -u nullglob
+  if [ "${#inst_dirs[@]}" -eq 0 ]; then
+    echo "[$stem] converter produced no instances" >&2
+    add_row "$stem" "" "" "" "" "" "" "" "" "" convert_failed 0 0
+    n_convert_failed=$((n_convert_failed + 1))
+    failed_ids+=("$stem")
     fail=1
     continue
   fi
 
-  # 4) сводка по событиям
-  events=$(grep -oE 'events=[0-9]+' "$convert_log" | tail -1 | cut -d= -f2 || echo "0")
-  skipped_events=$(grep -oE 'skipped_events=[0-9]+' "$convert_log" | tail -1 | cut -d= -f2 || echo "0")
-  events="${events:-0}"
-  skipped_events="${skipped_events:-0}"
+  for d in "${inst_dirs[@]}"; do
+    d="${d%/}"
+    iid="$(basename "$d")"
+    settings="$d/settings.json"
+    mapping="$d/mapping.json"
 
-  # 4b) locate settings.json: OUTDIR hint -> filename -> find
-  settings_json=""
-  if [ -f "$convert_log" ] && grep -q '^OUTDIR=' "$convert_log"; then
-    outdir="$(grep -E '^OUTDIR=' "$convert_log" | tail -1 | cut -d= -f2- | tr -d '\r')"
-    if [ -n "$outdir" ] && [ -f "$outdir/settings.json" ]; then
-      settings_json="$outdir/settings.json"
-    fi
-  fi
-  if [ -z "$settings_json" ] && [ -f "$OUT/$inst/settings.json" ]; then
-    settings_json="$OUT/$inst/settings.json"
-  fi
-  if [ -z "$settings_json" ]; then
-    settings_json="$(find "$OUT" -maxdepth 2 -name settings.json 2>/dev/null | head -1)"
-  fi
+    # 2) сводка по событиям из лога конвертера
+    summary_line="$(grep -F "[$iid] days=" "$convert_log" | tail -n 1 || true)"
+    events="$(printf '%s\n' "$summary_line" | grep -oE ' events=[0-9]+' | tail -n 1 | cut -d= -f2 || true)"
+    skipped_events="$(printf '%s\n' "$summary_line" | grep -oE 'skipped_events=[0-9]+' | tail -n 1 | cut -d= -f2 || true)"
+    events="${events:-0}"
+    skipped_events="${skipped_events:-0}"
 
-  if [ -z "$settings_json" ] || [ ! -f "$settings_json" ]; then
-    echo "[$inst] settings.json missing after convert" >&2
-    if [ -f "$convert_log" ]; then
-      echo "[$inst]   convert.log: exists ($(wc -l < "$convert_log") lines)" >&2
-      head -10 "$convert_log" >&2
-    else
-      echo "[$inst]   convert.log: MISSING at $convert_log" >&2
-    fi
-    echo "[$inst]   find $OUT -maxdepth 2 -name settings.json:" >&2
-    find "$OUT" -maxdepth 2 -name settings.json >&2 || true
-    for seed in $SEEDS; do
-      echo "$inst,$seed,,,,,,,solver_failed,$events,$skipped_events" >> "$CSV"
-    done
-    n_solver_failed=$((n_solver_failed + 1))
-    failed_ids+=("$inst")
-    fail=1
-    continue
-  fi
-  outdir="$(dirname "$settings_json")"
-  echo "[$inst] settings.json: $settings_json"
-
-  # 5) прогон по seed
-  for seed in $SEEDS; do
-    log="$inst_out/solver.seed${seed}.log"
-    start_ns=$(date +%s%N)
-    if ! "$SOLVER" --settings "$settings_json" \
-                    --iters "$ITER" --seed "$seed" \
-                    > "$log" 2>&1; then
-      echo "[$inst seed=$seed] solver FAILED; see $log" >&2
-      echo "$inst,$seed,,,,,,,solver_failed,$events,$skipped_events" >> "$CSV"
-      n_solver_failed=$((n_solver_failed + 1))
-      failed_ids+=("$inst")
+    if [ ! -f "$settings" ] || [ ! -f "$mapping" ]; then
+      echo "[$iid] settings.json/mapping.json missing after convert" >&2
+      for seed in $SEEDS; do
+        add_row "$iid" "$seed" "" "" "" "" "" "" "" "" convert_failed "$events" "$skipped_events"
+      done
+      n_convert_failed=$((n_convert_failed + 1))
+      failed_ids+=("$iid")
       fail=1
       continue
     fi
-    end_ns=$(date +%s%N)
-    time_s=$(awk -v s="$start_ns" -v e="$end_ns" 'BEGIN{printf "%.2f", (e-s)/1e9}')
 
-    # 6) метрики
-    unplaced=$(grep -oE 'unplaced=[0-9]+' "$log" | tail -1 | cut -d= -f2 || true)
-    total=$(grep -oE 'total=[0-9.]+' "$log" | tail -1 | cut -d= -f2 || true)
-    clashes=$(grep -oE 'clashes=[0-9]+' "$log" | tail -1 | cut -d= -f2 || true)
-    unassigned=$(grep -oE 'unassigned=[0-9]+' "$log" | tail -1 | cut -d= -f2 || true)
+    # 3) модель не умеет выразить инстанс / он вырожден
+    if grep -qF "[$iid] STATUS=UNSUPPORTED" "$convert_log"; then
+      echo "[$iid] UNSUPPORTED: model limitation (skipped)" >&2
+      for seed in $SEEDS; do
+        add_row "$iid" "$seed" "" "" "" "" "" "" "" "" unsupported "$events" "$skipped_events"
+      done
+      n_unsupported=$((n_unsupported + 1))
+      unsupported_ids+=("$iid")
+      continue
+    fi
+    if grep -qF "[$iid] STATUS=DEGENERATE" "$convert_log"; then
+      echo "[$iid] DEGENERATE: converter produced empty settings" >&2
+      for seed in $SEEDS; do
+        add_row "$iid" "$seed" "" "" "" "" "" "" "" "" degenerate "$events" "$skipped_events"
+      done
+      n_degenerate=$((n_degenerate + 1))
+      degenerate_ids+=("$iid")
+      fail=1
+      continue
+    fi
 
-    unplaced="${unplaced:-0}"
-    clashes="${clashes:-0}"
-    unassigned="${unassigned:-0}"
-    total="${total:-}"
+    # 4) прогон по seed'ам
+    for seed in $SEEDS; do
+      sd="$d/seed$seed"
+      mkdir -p "$sd"
+      out_json="$sd/output.json"
+      metrics_json="$sd/metrics.json"
+      solver_log="$sd/solver.log"
+      back_log="$sd/back.log"
+      solution_xml="$sd/solution.xml"
 
-    # 7) hseval
-    hseval=""
-    status="ok"
-    if [ "$hseval_available" = "1" ]; then
-      out_xml="$inst_out/out.seed${seed}.xml"
-      s2x_log="$inst_out/settings2xhstt.seed${seed}.log"
-      if python3 "$BENCH_DIR/settings2xhstt.py" "$settings_json" \
-            > "$out_xml" 2> "$s2x_log"; then
-        hv_raw=""
-        if hv_raw="$("$HSEVAL_BIN" "$xml" "$out_xml" 2>&1)"; then
-          hseval="$(printf '%s\n' "$hv_raw" | grep -oE '\b[0-9]+\b' | tail -1 || true)"
+      start_ns=$(date +%s%N)
+      if ! "$SOLVER" --input "$settings" --output "$out_json" --metrics "$metrics_json" \
+                     --iterations "$ITER" --seed "$seed" \
+                     ${weights_args[@]+"${weights_args[@]}"} \
+                     > "$solver_log" 2>&1; then
+        echo "[$iid seed=$seed] solver FAILED; see $solver_log" >&2
+        tail -n 5 "$solver_log" >&2 || true
+        add_row "$iid" "$seed" "" "" "" "" "" "" "" "" solver_failed "$events" "$skipped_events"
+        n_solver_failed=$((n_solver_failed + 1))
+        failed_ids+=("$iid")
+        fail=1
+        continue
+      fi
+      end_ns=$(date +%s%N)
+      time_s=$(awk -v s="$start_ns" -v e="$end_ns" 'BEGIN{printf "%.2f", (e-s)/1e9}')
+
+      # солвер при пустом результате пишет "null"
+      if [ ! -s "$out_json" ] || [ "$(tr -d '[:space:]' < "$out_json")" = "null" ]; then
+        echo "[$iid seed=$seed] solver produced no solution (output.json empty/null)" >&2
+        add_row "$iid" "$seed" "$time_s" "" "" "" "" "" "" "" solver_failed "$events" "$skipped_events"
+        n_solver_failed=$((n_solver_failed + 1))
+        failed_ids+=("$iid")
+        fail=1
+        continue
+      fi
+
+      # 5) метрики солвера
+      read -r unplaced moves total <<< "$(read_metrics "$metrics_json")"
+
+      # 6) обратно в XHSTT + собственная проверка (clashes / unavailable / unassigned)
+      if ! python3 "$BENCH_DIR/settings2xhstt.py" "$xml" \
+            --mapping "$mapping" --solution "$out_json" --out "$solution_xml" \
+            > "$back_log" 2>&1; then
+        echo "[$iid seed=$seed] settings2xhstt.py failed; see $back_log" >&2
+        tail -n 5 "$back_log" >&2 || true
+        add_row "$iid" "$seed" "$time_s" "$unplaced" "$moves" "$total" "" "" "" "" s2x_failed "$events" "$skipped_events"
+        n_s2x_failed=$((n_s2x_failed + 1))
+        failed_ids+=("$iid")
+        fail=1
+        continue
+      fi
+
+      status="ok"
+      clashes="?"; unav="?"; unassigned="?"
+      report="$(grep -E '^REPORT ' "$back_log" | tail -n 1 || true)"
+      if [ -n "$report" ]; then
+        read -r _ clashes unav unassigned <<< "$report"
+      fi
+      if [ "$clashes" = "?" ] || [ "$unassigned" = "?" ] || [ "$unplaced" = "?" ]; then
+        status="unparsed"
+        n_unparsed=$((n_unparsed + 1))
+        failed_ids+=("$iid")
+        fail=1
+      fi
+
+      # 7) HSEval (если есть): архив с решением содержит и сам инстанс
+      hseval=""
+      if [ "$hseval_available" = "1" ] && [ "$status" = "ok" ]; then
+        hv_log="$sd/hseval.log"
+        if hv_raw="$("$HSEVAL_BIN" "$solution_xml" 2>&1)"; then
+          printf '%s\n' "$hv_raw" > "$hv_log"
+          hseval="$(printf '%s\n' "$hv_raw" | grep -oE '\b[0-9]+\b' | tail -n 1 || true)"
           if [ -z "$hseval" ]; then
-            echo "[$inst seed=$seed] hseval output unparsable; raw tail:" >&2
-            printf '%s\n' "$hv_raw" | tail -5 >&2
+            echo "[$iid seed=$seed] hseval output unparsable; see $hv_log" >&2
             hseval="HSEVAL_UNPARSED"
             status="hseval_error"
             n_hseval_error=$((n_hseval_error + 1))
-            failed_ids+=("$inst")
+            failed_ids+=("$iid")
             fail=1
           fi
         else
-          echo "[$inst seed=$seed] hseval exited non-zero; see $inst_out/hseval.seed${seed}.log" >&2
-          printf '%s\n' "$hv_raw" > "$inst_out/hseval.seed${seed}.log"
+          printf '%s\n' "$hv_raw" > "$hv_log"
+          echo "[$iid seed=$seed] hseval exited non-zero; see $hv_log" >&2
           hseval="HSEVAL_ERROR"
           status="hseval_error"
           n_hseval_error=$((n_hseval_error + 1))
-          failed_ids+=("$inst")
+          failed_ids+=("$iid")
           fail=1
         fi
-      else
-        echo "[$inst seed=$seed] settings2xhstt.py failed; see $s2x_log" >&2
-        hseval="HSEVAL_ERROR"
-        status="hseval_error"
-        n_hseval_error=$((n_hseval_error + 1))
-        failed_ids+=("$inst")
-        fail=1
       fi
-    fi
 
-    # 8) unparsed метрики
-    if [ "$clashes" = "?" ] || [ "$unassigned" = "?" ]; then
-      status="unparsed"
-      n_unparsed=$((n_unparsed + 1))
-      failed_ids+=("$inst")
-      fail=1
-    fi
-
-    row="$inst,$seed,$time_s,$unplaced,${total:-},$clashes,$unassigned,$hseval,$status,$events,$skipped_events"
-    echo "$row" >> "$CSV"
-    if [ "$status" = "ok" ]; then
-      echo "$row" >> "$CSV_OK"
-      n_ok=$((n_ok + 1))
-      if [ -n "$hseval" ]; then
-        hseval_known=$((hseval_known + 1))
-        if [ "$hseval" = "0" ]; then
-          hseval_zero=$((hseval_zero + 1))
+      add_row "$iid" "$seed" "$time_s" "$unplaced" "$moves" "$total" "$clashes" "$unav" "$unassigned" "$hseval" "$status" "$events" "$skipped_events"
+      if [ "$status" = "ok" ]; then
+        echo "$iid,$seed,$time_s,$unplaced,$moves,$total,$clashes,$unav,$unassigned,$hseval,$status,$events,$skipped_events" >> "$CSV_OK"
+        n_ok=$((n_ok + 1))
+        if [ -n "$hseval" ]; then
+          hseval_known=$((hseval_known + 1))
+          if [ "$hseval" = "0" ]; then
+            hseval_zero=$((hseval_zero + 1))
+          fi
         fi
       fi
-    fi
-    echo "[$inst seed=$seed] ${time_s}s unplaced=$unplaced clashes=$clashes unassigned=$unassigned hseval=${hseval:-<none>} status=$status"
+      echo "[$iid seed=$seed] ${time_s}s unplaced=$unplaced total=$total clashes=$clashes unavail=$unav unassigned=$unassigned hseval=${hseval:-<none>} status=$status"
+    done
   done
 done
 
-# 9) сводка
+# --- сводка ---
 {
   echo "=== XHSTT bench summary ==="
   echo "supported (ok):   $n_ok"
   echo "unsupported:      $n_unsupported"
   echo "degenerate:       $n_degenerate"
+  echo "convert_failed:   $n_convert_failed"
   echo "solver_failed:    $n_solver_failed"
+  echo "s2x_failed:       $n_s2x_failed"
   echo "unparsed:         $n_unparsed"
   echo "hseval_error:     $n_hseval_error"
   if [ "$hseval_available" = "1" ] && [ "$hseval_known" -gt 0 ]; then
@@ -267,7 +348,6 @@ done
   fi
 } | tee "$SUMMARY"
 
-# 10) exit code
 if [ "$fail" -ne 0 ]; then
   echo "run_bench.sh: some supported instances failed (see $SUMMARY)" >&2
   exit 1
