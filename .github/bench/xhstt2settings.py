@@ -34,6 +34,11 @@ def truthy(s):
     return str(s).strip().lower() in ('true', '1')
 
 
+def dump_event_xml(ev_el, indent=0):
+    s = ET.tostring(ev_el, encoding='unicode')
+    return '\n'.join(' ' * indent + line for line in s.splitlines())
+
+
 def convert(inst, args):
     iid = inst.get('Id') or 'instance'
     msgs = []
@@ -111,17 +116,44 @@ def convert(inst, args):
             return 'class'
         return 'teacher'
 
-    egroups = defaultdict(set)
-    events = []
-    for e in inst.findall('./Events/Event'):
-        eid = e.get('Id')
-        for g in e.findall('./EventGroups/EventGroup'):
-            egroups[g.get('Reference')].add(eid)
-        rs = []
-        for r in e.findall('./Resources/Resource'):
+    def event_resources(e):
+        out = []
+        box = e.find('./Resources')
+        if box is None:
+            return out
+        direct = []
+        for r in box.findall('Resource'):
             rr = r.get('Reference')
             t = ref(r.find('ResourceType')) or (res[rr]['type'] if rr in res else None)
-            rs.append({'ref': rr, 'role': text(r, 'Role'), 'type': t})
+            direct.append({'ref': rr, 'role': text(r, 'Role'), 'type': t, 'group': None})
+        direct_roles = {d['role'] for d in direct if d['ref'] and d['role']}
+        for rg in box.findall('ResourceGroup'):
+            gr = rg.get('Reference')
+            role = text(rg, 'Role')
+            if role in direct_roles:
+                continue
+            members = sorted(rgroups.get(gr, set()))
+            if not members:
+                warn(f'event {e.get("Id")}: ResourceGroup {gr!r} has no members; role={role!r}')
+                continue
+            pick = members[0]
+            if len(members) > 1:
+                warn(f'event {e.get("Id")}: ResourceGroup {gr!r} has {len(members)} members; '
+                     f'picking {pick!r} (role={role!r})')
+            t = ref(rg.find('ResourceType')) or (res[pick]['type'] if pick in res else None)
+            direct.append({'ref': pick, 'role': role, 'type': t,
+                           'group': gr, 'group_size': len(members)})
+        return direct
+
+    egroups = defaultdict(set)
+    events = []
+    raw_by_id = {}
+    for e in inst.findall('./Events/Event'):
+        eid = e.get('Id')
+        raw_by_id[eid] = e
+        for g in e.findall('./EventGroups/EventGroup'):
+            egroups[g.get('Reference')].add(eid)
+        rs = event_resources(e)
         tref = ref(e.find('Time'))
         events.append({'id': eid, 'dur': int(text(e, 'Duration', '1')),
                        'time': tref if tref in slot_of else None,
@@ -183,15 +215,58 @@ def convert(inst, args):
               ', '.join(f'{k}={v}' for k, v in sorted(ignored.items())))
 
     skipped = []
+    skip_reasons = Counter()
+    skip_examples = {}
+    dumped_multi = 0
+    dumped_no_cls = 0
+
+    def record_skip(ev, reason, detail=''):
+        entry = {'id': ev['id'], 'dur': ev['dur'], 'reason': reason, 'detail': detail}
+        skipped.append(entry)
+        skip_reasons[reason] += 1
+        if reason not in skip_examples:
+            skip_examples[reason] = (ev['id'], detail)
+        return entry
+
     sup = []
     room_unassigned = 0
     for ev in events:
-        cls = [r for r in ev['res'] if kind_t(r['type']) == 'class']
-        if len(cls) != 1 or cls[0]['ref'] is None:
-            skipped.append({'id': ev['id'], 'dur': ev['dur'],
-                            'reason': 'needs exactly one preassigned class resource (joint/class-less events unsupported)'})
+        if not ev['res']:
+            record_skip(ev, 'no_resources', 'event has no <Resources>')
             continue
-        ev.update({'cls': cls[0]['ref'], 'teachers': [], 'rooms': [], 'unassigned': [], 'assigned': []})
+        cls = [r for r in ev['res'] if kind_t(r['type']) == 'class']
+        cls_refs = {r['ref'] for r in cls if r['ref']}
+        if not cls_refs:
+            if args.no_class == 'skip':
+                role_summary = Counter((r.get('role') or r.get('type') or '?') for r in ev['res'])
+                record_skip(ev, 'no_class_resource', f'roles={dict(role_summary)}')
+                if args.dump_samples and dumped_no_cls < args.dump_samples:
+                    print(f'[{iid}] --- sample no_class event {ev["id"]} ---')
+                    print(dump_event_xml(raw_by_id[ev['id']], indent=2))
+                    dumped_no_cls += 1
+                continue
+            dummy = f'_event_{ev["id"]}'
+            if dummy not in res:
+                res[dummy] = {'type': '_DummyClass', 'name': dummy}
+            cls_ref = dummy
+        elif len(cls_refs) > 1:
+            if args.multi_class == 'skip':
+                record_skip(ev, 'multi_class_resource', f'classes={sorted(cls_refs)}')
+                if args.dump_samples and dumped_multi < args.dump_samples:
+                    print(f'[{iid}] --- sample multi_class event {ev["id"]} ---')
+                    print(dump_event_xml(raw_by_id[ev['id']], indent=2))
+                    dumped_multi += 1
+                continue
+            elif args.multi_class == 'first':
+                cls_ref = sorted(cls_refs)[0]
+                warn(f'event {ev["id"]}: multi-class {sorted(cls_refs)}, using {cls_ref!r} only (semantics lost)')
+            else:
+                raise SystemExit(f'[{iid}] --multi-class={args.multi_class} not implemented')
+        else:
+            cls_ref = next(iter(cls_refs))
+
+        ev.update({'cls': cls_ref, 'teachers': [], 'rooms': [],
+                   'unassigned': [], 'assigned': []})
         for r in ev['res']:
             k = kind_t(r['type'])
             if k == 'class':
@@ -224,37 +299,42 @@ def convert(inst, args):
             final.append(ev)
             continue
         if args.no_assign:
-            skipped.append({'id': ev['id'], 'dur': ev['dur'], 'reason': 'unassigned teacher role (--no-assign)'})
+            record_skip(ev, 'no_assign', f'unassigned roles={[r.get("role") for r in ev["unassigned"]]}')
             continue
         picked = []
         ok = True
+        fail_detail = ''
         for r in ev['unassigned']:
             cands = [x for x, v in res.items() if v['type'] == r['type']]
             p = prefer.get((ev['id'], r['role']), prefer.get((ev['id'], None)))
             if p is not None:
                 cands = [x for x in cands if x in p]
-            cands = [x for x in cands if x not in ev['teachers'] and x not in [q for q, _ in picked]]
+            cands = [x for x in cands
+                     if x not in ev['teachers'] and x not in [q for q, _ in picked]]
             if not cands:
                 ok = False
+                fail_detail = f'role={r.get("role")!r} type={r.get("type")!r}'
                 break
             best = min(cands, key=lambda x: (load[x] + ev['dur']) / max(1, capacity(x)))
             picked.append((best, r['role']))
             load[best] += ev['dur']
         if not ok:
-            skipped.append({'id': ev['id'], 'dur': ev['dur'], 'reason': 'no candidate for unassigned teacher role'})
+            record_skip(ev, 'no_teacher_candidate', fail_detail)
             continue
         for best, role in picked:
             ev['teachers'].append(best)
             ev['assigned'].append({'resource': best, 'role': role})
         final.append(ev)
-    sup = [e for e in events if e in final]
+
+    sup = final
 
     class_refs = []
     for e in sup:
         if e['cls'] not in class_refs:
             class_refs.append(e['cls'])
     class_refs.sort(key=lambda c: list(res).index(c) if c in res else 0)
-    cname = {c: f'{i // PER_NUMBER + 1} {LETTERS[i % PER_NUMBER]}' for i, c in enumerate(class_refs)}
+    cname = {c: f'{i // PER_NUMBER + 1} {LETTERS[i % PER_NUMBER]}'
+             for i, c in enumerate(class_refs)}
     count = []
     n = len(class_refs)
     while n > 0:
@@ -372,21 +452,51 @@ def convert(inst, args):
 
     total = sum(e['dur'] for e in events)
     skipped_dur = sum(s['dur'] for s in skipped)
-    print(f'[{iid}] days={D} lessons/day={L} classes={len(class_refs)} teachers={len(teachers_json)} '
-          f'subjects={len(subjects)} rooms={len(room_groups)} events={len(events)} '
-          f'skipped_events={len(skipped)} (duration {skipped_dur}/{total}) -> {outdir}')
+    skip_breakdown = ', '.join(f'{k}={v}' for k, v in sorted(skip_reasons.items()))
+    summary = (f'[{iid}] days={D} lessons/day={L} classes={len(class_refs)} '
+               f'teachers={len(teachers_json)} subjects={len(subjects)} '
+               f'rooms={len(room_groups)} events={len(events)} '
+               f'skipped_events={len(skipped)}')
+    if skip_breakdown:
+        summary += f'[{skip_breakdown}]'
+    summary += f' (duration {skipped_dur}/{total}) -> {outdir}'
+    print(summary)
+
+    if not sup:
+        status = 'unsupported' if (
+            skip_reasons.get('multi_class_resource', 0) > 0
+            or skip_reasons.get('no_class_resource', 0) > 0
+        ) else 'degenerate'
+        print(f'[{iid}] STATUS={status.upper()}: no events could be scheduled ({skip_breakdown})')
+    elif skip_examples:
+        print(f'[{iid}] skip details:')
+        for reason, (eid, detail) in sorted(skip_examples.items()):
+            print(f'[{iid}]   {reason}: e.g. event {eid} {detail}')
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('archive')
     ap.add_argument('--out', default='work')
-    ap.add_argument('--instance', action='append', help='Instance Id (repeatable); default: all instances')
-    ap.add_argument('--no-assign', action='store_true', help='do not assign teachers to unassigned teacher roles (such events are skipped)')
-    ap.add_argument('--soft-as-hard', action='store_true', help='treat non-required AvoidUnavailableTimes as hard too')
-    ap.add_argument('--class-type', action='append', default=[], help='ResourceType Id to treat as "class" (repeatable)')
-    ap.add_argument('--room-type', action='append', default=[], help='ResourceType Id to treat as "room" (repeatable)')
-    ap.add_argument('--teacher-type', action='append', default=[], help='ResourceType Id to treat as "teacher" (repeatable)')
+    ap.add_argument('--instance', action='append',
+                    help='Instance Id (repeatable); default: all instances')
+    ap.add_argument('--no-assign', action='store_true',
+                    help='do not assign teachers to unassigned teacher roles (such events are skipped)')
+    ap.add_argument('--soft-as-hard', action='store_true',
+                    help='treat non-required AvoidUnavailableTimes as hard too')
+    ap.add_argument('--class-type', action='append', default=[],
+                    help='ResourceType Id to treat as "class" (repeatable)')
+    ap.add_argument('--room-type', action='append', default=[],
+                    help='ResourceType Id to treat as "room" (repeatable)')
+    ap.add_argument('--teacher-type', action='append', default=[],
+                    help='ResourceType Id to treat as "teacher" (repeatable)')
+    ap.add_argument('--multi-class', choices=['skip', 'first'], default='skip',
+                    help='how to handle events with >1 class (default: skip)')
+    ap.add_argument('--no-class', choices=['skip', 'dummy'], default='skip',
+                    help='how to handle events with no class (default: skip)')
+    ap.add_argument('--dump-samples', type=int, default=0, metavar='N',
+                    help='dump raw XML of first N events per skip reason')
     args = ap.parse_args()
 
     root = ET.parse(args.archive).getroot()
