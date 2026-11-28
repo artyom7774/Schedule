@@ -1,134 +1,143 @@
-# SuperZavych - Schedule Generator
+<div align="center">
 
-**SuperZavych** is a digital assistant for automatic schedule generation. It helps educational process organizers create timetables while taking into account teacher workloads, classroom availability, subject difficulty, shifts, groups, and other scheduling requirements.
+<img src="documentation/logo.png" alt="SuperZavych" width="120">
 
-<img src="src/files/sprites/background.png" width="100%">
+# SuperZavych
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+**A timetable generator that doesn't make the vice-principal cry.**
 
-- **Repository**: https://github.com/artyom7774/Schedule
-- **Site**: https://superzavych.pythonanywhere.com/
-- **Habr**: https://habr.com/ru/articles/1089006/
+[Website & docs](https://superzavych.pythonanywhere.com/) · [Download](https://github.com/artyom7774/Schedule/releases) · [Report a bug](https://github.com/artyom7774/Schedule/issues) · [Telegram channel](https://web.telegram.org/k/#@superzavych)
 
-## Features
+![License](https://img.shields.io/badge/license-GPLv3-blue.svg)
+![Stars](https://img.shields.io/github/stars/artyom7774/Schedule?style=flat)
 
-SuperZavych supports the full scheduling workflow, from entering school data to reviewing and exporting a timetable:
+<img src="documentation/demo.gif" alt="Demo: fill in data, press Run, get a timetable" width="800">
 
-- **Flexible configuration** — set the number of school days, lessons per day, parallel classes, subjects, and shifts.
-- **Class management** — define the weekly subject load for each class.
-- **Classroom management** — create classroom groups and add classrooms to them.
-- **Teacher setup** — assign subjects and classes to teachers and specify when they are available.
-- **Subject compatibility** — define which subjects may be scheduled on the same day.
-- **Groups and profiles** — split classes into groups and assign subjects to each group.
-- **Fixed lessons** — reserve specific class and time slots before generation.
-- **AI assistant** — ask questions, process uploaded files, and import data into the project.
-- **Automatic generation** — generate a timetable using simulated annealing on a graph.
-- **Viewing and editing** — review the generated timetable by class or teacher in one menu; add, remove, move, and swap lessons; rerun the algorithm on selected cells.
-- **Export** — export schedules by class or teacher to `.xlsx` or `.html`.
+</div>
 
-## Installation
+---
 
-1. Download the latest release from the [Releases](https://github.com/artyom7774/Schedule/releases) section.
-2. Run the application.
-3. Enter the initial data in the recommended order: **Settings** > **Classes** > **Classrooms** > **Subjects** > **Teachers**.
-4. If needed, use **AI** to import data, then configure **Constants** and **Groups**.
-5. Open **Run**, check the warnings, and start generation.
-6. Review and refine the result in **Edit**, then export it.
+## Why I built this
 
-> Detailed documentation is available at [https://superzavych.pythonanywhere.com/](https://superzavych.pythonanywhere.com/).
+Making a school timetable by hand is a puzzle where every move breaks two other things. A teacher can't be in two rooms at once, Year 9 shouldn't have maths three times on Monday and none on Thursday, and nobody wants a 45-minute "window" between lessons.
 
-## Quick Start
+So I wrote a program that does the puzzle for you. You describe the school once: classes, teachers, rooms, who is free when. It searches for a timetable and hands you an Excel file.
 
-1. Install and run the application.
-2. Configure the school week, classes, classrooms, subjects, and teachers.
-3. Add fixed lessons or groups if your school needs them.
-4. Click **Run** and wait for the timetable to be generated.
-5. Review and edit the result, then export it.
+It's not magic, and I'll tell you where it falls short further down. But on real school it produced a usable timetable in30 minutes where the manual process can took more than week.
 
-## Program Structure
+---
 
-The interface is organized into **11 menus**. Work proceeds from initial configuration to timetable generation and export.
+## What it does
 
-| Stage                | Menus                                                      | Purpose                                                                        |
-|----------------------|------------------------------------------------------------|--------------------------------------------------------------------------------|
-| **Setup**            | Settings > Classes > Classrooms > Subjects > Teachers > AI | Configure the project, enter data, and optionally import it with AI assistance |
-| **Scheduling rules** | Constants > Groups                                         | Set fixed lessons and define class groups or profiles                          |
-| **Results**          | Run > Edit > Export                                        | Generate, review, modify, and export the timetable                             |
+You fill in a few tabs, press **Run**, and get a schedule.
 
-### Settings
+- **Settings**: days per week, lessons per day, parallels, subjects (each with a difficulty), shifts
+- **Classes**: how many times per week each class takes each subject
+- **Classrooms**: rooms, grouped, and linked to subjects (e.g. chemistry only in the lab)
+- **Teachers**: what they teach, to whom, and when they're available
+- **Constants**: "this lesson must stay exactly here", frozen before generation starts
+- **Groups**: profile groups and split classes
+- **Run > Edit > Export**: generate, inspect and edit by class or by teacher, save to `.xlsx`
+- **AI assistant**: drop in an old timetable or a spreadsheet and it fills the project for you
 
-Set the basic parameters used to build the timetable: the number of school days per week, lessons per day, parallel classes, subjects, and shifts. Configure subject names and difficulty levels, the number of classes in each parallel, and the shift assigned to each parallel or class. The settings also include the number of lesson periods that overlap between shifts.
+---
 
-### Classes
+## Try it in two minutes
 
-For each class, specify how many times per week each subject should be taught. This defines the weekly subject load that the algorithm must place in the timetable.
+**Windows & Linux, no setup:** grab installer from [Releases](https://github.com/artyom7774/Schedule/releases), run it, and go through **Settings → Classes → Classrooms → Teachers**, then hit **Run**.
 
-### Classrooms
+**From source:**
 
-Create classroom groups and add classrooms to them. For example, a group can contain computer labs or physics rooms. These groups can later be selected as classroom preferences for a teacher's subject.
+```bash
+git clone https://github.com/artyom7774/Schedule.git
+cd Schedule
+pip install -r requirements.txt
+python start.py
+```
 
-### Subjects
+Want to see a result before typing in your own data? Open the demo project in `src/files/test/test.json`. Load this file in project and test program on real data yourself.
 
-Use the subject compatibility table to specify whether two subjects may be scheduled on the same day. Compatible and incompatible pairs are shown with different colors, making it easier to set rules for subject combinations.
+---
 
-### Teachers
+## How it actually works
 
-Add teachers and define the subjects and classes they teach. Set each teacher's available time by shift and lesson:
+The core is **simulated annealing**. In code terms, the loop looks roughly like this (simplified):
 
-- **Green** marks a period when the teacher can teach.
-- **Yellow** marks a period when the teacher is occupied but is not teaching; it is not counted as a gap in the teacher's schedule.
+```python
+schedule = initial_schedule()
+temperature = T_START
 
-For each subject, select the classes the teacher teaches and set the priority of classroom groups. You can also specify that a subject does not require a classroom.
+while temperature > T_END:
+    candidate = make_small_change(schedule)      # swap / move a lesson
+    delta = score(candidate) - score(schedule)   # lower score = better timetable
 
-### AI Assistant
+    # always accept improvements, sometimes accept worse moves
+    if delta < 0 or random() < exp(-delta / temperature):
+        schedule = candidate
 
-Chat with the assistant, ask questions about the project or uploaded files, and request data import into the project. The assistant can help reduce manual data entry.
+    temperature *= COOLING_RATE
 
-Supported formats include `.sqlite`, `.sqlite3`, `.xlsx`, `.xls`, `.txt`, `.csv`, `.json`, `.md`, `.html`, `.xml`, `.pdf`, and `.docx`.
+return schedule
+```
 
-### Constants
+[Replace with a snippet or description of your real implementation. Mention what a "move" is in your graph model, and how you pick the cooling rate.]
 
-Reserve a lesson for a particular class at a particular time before generation. Constants can be used for homeroom periods, meetings, events, or other fixed requirements. When groups are configured, a time slot can contain lessons for multiple groups.
+### What "good" means
 
-### Groups
+Every candidate timetable gets a score: a sum of penalties, each multiplied by a weight you can change. The algorithm tries to push the score down.
 
-Split a class into subgroups or profiles and assign subjects to each group. This makes it possible to schedule group-specific lessons and support profile classes or individual study plans.
+| Penalty | In plain words |
+|-------------------------|---------------------------------------------------|
+| Repeated lessons | Same subject twice in one day for the same class |
+| Uneven lessons per day | Six lessons Monday, two Wednesday |
+| Gaps in lessons | Windows in a class's day |
+| Difficulty distribution | All the hard subjects stacked on one day |
+| Teacher free time | A teacher sitting around between two lessons |
+| Shift overlaps | Lessons of different shifts colliding |
+| Gaps in groups | One group idle while it still has lessons later |
+| Group bonus (a reward) | Lessons where several groups run at the same time |
 
-### Run
+Because the weights are yours to change, "good" is adjustable. A school that hates teacher windows can raise that weight and regenerate in a minute. You can up canPlaceLesson by 2 time and algorithm create schedule with fewer empty slots.
 
-Start timetable generation and configure the scoring multipliers used by the algorithm. Before generation, the program checks the project data and displays warnings about detected errors or inconsistencies.
+---
 
-The algorithm then searches for a timetable with a lower weighted score. You can adjust criterion multipliers to prioritize different scheduling preferences.
+## Numbers
 
-### Edit
+| Dataset | Classes | Teachers | Lessons/week | Generation time |
+|---------|---------|----------|--------------|---|
+| Small | [10] | [15] | [300] | [<1 min] |
+| Medium | [30] | [50] | [1000] | [~2 min] |
+| Large | [60] | [100] | [2500] | [~5 min] |
 
-Review and refine the generated timetable. Switch between viewing it by class or by teacher to inspect the result from the perspective of both students and staff. Cells with conflicts are highlighted, and the pool of lessons still to be placed is shown next to the timetable.
-You can make targeted changes: add or remove lessons, move or swap them, and rerun the algorithm only for selected cells. This allows you to refine part of the schedule without regenerating the entire timetable.
+*Measured on [CPU / RAM / OS].*
 
-### Export
+<img src="documentation/components.png" alt="Score dropping over iterations" width="560">
 
-Set the start and end time for each lesson in each shift. Export the timetable by class or by teacher to `.xlsx`, or export it as a single-page `.html` site.
+*The score dropping as the "temperature" falls. Fast at the start, then slowly polishing.*
 
-## Algorithm
+---
 
-The generation algorithm is based on **simulated annealing on a graph**. Each candidate timetable is scored using weighted criteria, and the algorithm aims to minimize the total score. Penalties add points; bonuses reduce the score.
+## The AI assistant
 
-### Scoring criteria
+I added it because typing a whole school into forms takes a long time.
 
-| Criterion                      | Description                                                                                                                |
-|--------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| **Repeated lessons**           | Penalty for scheduling the same subject two or more times for a class on the same day.                                     |
-| **Uneven daily class load**    | Penalty when the number of lessons in a class varies unevenly across days, taking the configured daily limit into account. |
-| **Gaps in class schedule**     | Penalty for each empty period between lessons in a class's daily schedule.                                                 |
-| **Difficulty distribution**    | Penalty for distributing subject difficulty unevenly across the school week.                                               |
-| **Teacher free time**          | Penalty for each gap between a teacher's lessons.                                                                          |
-| **Short teacher day**          | Penalty for a teacher's day with fewer than five lessons.                                                                  |
-| **Group bonus**                | Score reduction for scheduling lessons for multiple groups in the same time slot.                                          |
-| **Shift lesson overlaps**      | Penalty for overlapping lessons in a teacher's schedule across shifts.                                                     |
-| **Classroom priority**         | Penalty for assigning a classroom group below the teacher's preferred priority.                                            |
-| **Gaps in groups**             | Penalty when a group has no lesson in a period but has another lesson later that day.                                      |
-| **Teacher daily lesson limit** | Penalty for lessons scheduled above the teacher's configured daily lesson limit.                                           |
+Attach a file and it can read it and import the data into the project, or just answer questions about what's in it. It understands `.xlsx`, `.xls`, `.csv`, `.json`, `.txt`, `.md`, `.html`, `.xml`, `.pdf`, `.docx`, and SQLite databases (`.db`, `.sqlite`, `.sqlite3`).
 
-## License
+---
 
-This project is licensed under the **GPLv3**.
+## What's next
+
+- [ ] [Web version]
+- [ ] [Better handling of hard constraints]
+- [ ] [Import from electronic gradebooks]
+- [ ] [Tests for the scoring functions]
+
+Ideas and bug reports are welcome in [Issues](https://github.com/artyom7774/Schedule/issues). If you want to contribute, fork the repo, make a branch, and open a pull request. Small fixes are just as welcome as big features.
+
+---
+
+## License & contact
+
+Released under the **GNU General Public License v3.0**, see [LICENSE](LICENSE).
+
+Made by [**artyom7777**](https://github.com/artyom7774). If you use SuperZavych in your school, I'd genuinely love to hear how it went: [Telegram](https://web.telegram.org/k/#@superzavych)
