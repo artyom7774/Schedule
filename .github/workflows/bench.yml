@@ -6,14 +6,15 @@ on:
       - "src/modules/solve/**"
       - ".github/bench/**"
       - ".github/workflows/Bench.yml"
+
   pull_request:
     paths:
       - "src/modules/solve/**"
       - ".github/bench/**"
       - ".github/workflows/Bench.yml"
+
   workflow_dispatch:
     inputs:
-      # --- XHSTT bench ---
       xhstt_iterations:
         description: "[XHSTT] Iterations per run (full bench)"
         default: "20000000"

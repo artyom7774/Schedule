@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Solver output.json + mapping.json -> XHSTT archive with a solution (for HSEval / online validator).
 
-The original Instance is copied into the archive and a SolutionGroups element is added.
-A quick internal check is also computed (clashes, unavailable-time violations, unplaced duration).
-The last printed line is:  REPORT <clashes> <unavailable_violations> <unassigned_duration>
-"""
 import argparse
 import datetime
 import json
@@ -29,7 +24,6 @@ def runs_of(slots):
 
 
 def allocate(durs, slots):
-    """durs: [(idx, dur)], slots: iterable of (day, lesson) -> {idx: [piece, ...]}, piece = list of consecutive slots."""
     free = set(slots)
     out = {}
     for idx, d in sorted(durs, key=lambda x: -x[1]):
@@ -70,7 +64,7 @@ def main():
                 if cell['subject'] != '#':
                     used[cn][cell['subject']].append((d, l))
 
-    placed = {}  # event id -> [piece, ...]
+    placed = {}
     for cn, subs in mp['class_events'].items():
         for sn, evs in subs.items():
             avail = set(used[cn].get(sn, []))
@@ -86,7 +80,6 @@ def main():
             for i, e in enumerate(normal):
                 placed[e['id']] = alloc[i]
 
-    # --- internal check
     unav = {r: {tuple(x) for x in v} for r, v in mp['unavailable'].items()}
     busy = defaultdict(int)
     unassigned = 0
@@ -100,7 +93,6 @@ def main():
     clashes = sum(c - 1 for c in busy.values() if c > 1)
     unav_viol = sum(1 for (r, s) in busy if s in unav.get(r, ()))
 
-    # --- xml
     tree = ET.parse(args.archive)
     root = tree.getroot()
     strip_ns(root)

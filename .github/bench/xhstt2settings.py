@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""XHSTT (XML High School Timetabling) archive -> solver settings.json.
 
-For every Instance in the archive writes  <out>/<InstanceId>/settings.json  and  mapping.json
-(mapping.json is required by settings2xhstt.py to convert the solution back).
-
-Mapping model:
-  class-type resource         -> solver class ("1 А", "1 Б", ...)
-  teacher-type resource       -> teacher
-  room-type resource          -> classroom (a classroom group holding one room)
-  Event (one Class resource)  -> subject hours; subject = (Course, set of teachers, set of rooms)
-  Duration=d                  -> d hours (consecutive slots are merged when converting back)
-  Event.Time (preassigned)    -> constants
-  AvoidUnavailableTimes (Required) -> teacher.free (teacher) / blocked (class)
-"""
 import argparse
 import json
 import os
@@ -21,7 +8,7 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 
-LETTERS = list("АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ")  # 28, как в солвере (без "-")
+LETTERS = list("АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ")
 PER_NUMBER = len(LETTERS)
 
 ROOM_RE = re.compile(r'room|sala\b|salle|raum|space|venue', re.I)
@@ -55,7 +42,6 @@ def convert(inst, args):
         msgs.append(m)
         print(f'[{iid}] WARNING: {m}')
 
-    # ------------------------------------------------------------------ times
     times_el = inst.find('Times')
     if times_el is None:
         raise SystemExit(f'[{iid}] no <Times>')
@@ -99,7 +85,6 @@ def convert(inst, args):
                 out |= tgroups.get(g.get('Reference'), set())
         return out
 
-    # -------------------------------------------------------------- resources
     rtype_name = {rt.get('Id'): (text(rt, 'Name') or rt.get('Id'))
                   for rt in inst.findall('./Resources/ResourceTypes/ResourceType')}
     res = {}
@@ -126,7 +111,6 @@ def convert(inst, args):
             return 'class'
         return 'teacher'
 
-    # ----------------------------------------------------------------- events
     egroups = defaultdict(set)
     events = []
     for e in inst.findall('./Events/Event'):
@@ -143,7 +127,6 @@ def convert(inst, args):
                        'time': tref if tref in slot_of else None,
                        'course': ref(e.find('Course')), 'res': rs})
 
-    # ------------------------------------------------------------ constraints
     cons = inst.find('Constraints')
     cons_list = list(cons) if cons is not None else []
 
@@ -199,7 +182,6 @@ def convert(inst, args):
         print(f'[{iid}] ignored constraint types: ' +
               ', '.join(f'{k}={v}' for k, v in sorted(ignored.items())))
 
-    # ----------------------------------------- split events into supported / skipped
     skipped = []
     sup = []
     room_unassigned = 0
@@ -228,7 +210,6 @@ def convert(inst, args):
     if room_unassigned:
         warn(f'{room_unassigned} unassigned room roles are ignored (rooms are not assigned by the solver)')
 
-    # ---------------------------------------------- assign unassigned teachers
     def capacity(t):
         return D * L - len(set(unavail.get(t, set())) | set(missing))
 
@@ -266,9 +247,8 @@ def convert(inst, args):
             ev['teachers'].append(best)
             ev['assigned'].append({'resource': best, 'role': role})
         final.append(ev)
-    sup = [e for e in events if e in final]  # original order
+    sup = [e for e in events if e in final]
 
-    # ----------------------------------------------------------------- classes
     class_refs = []
     for e in sup:
         if e['cls'] not in class_refs:
@@ -281,7 +261,6 @@ def convert(inst, args):
         count.append(min(PER_NUMBER, n))
         n -= PER_NUMBER
 
-    # ---------------------------------------------------------------- subjects
     subj_key = {}
     subj_info = {}
     hours = defaultdict(lambda: defaultdict(int))
@@ -324,7 +303,6 @@ def convert(inst, args):
             room_groups[f'R:{rooms[0]}'] = [rooms[0]]
             teacher_room[(tl[0], sn)] = f'R:{rooms[0]}'
 
-    # ------------------------------------------------------- teachers / blocked
     miss_list = [[d, l] for d, l in missing]
     teachers_json = {}
     for t, subs in teacher_subj.items():

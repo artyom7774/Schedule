@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
-# XHSTT bench: convert -> solve -> convert back -> (optionally) HSEval.
-#
-#   ./run_bench.sh                      # all instances/*.xml
-#   ./run_bench.sh instances/BrazilInstance2.xml
-#   ITER=5e7 SEEDS="1 2 3" ./run_bench.sh
-#
-# SOLVER_DIR may point to a directory (sources / "solve" binary) or directly to the solver binary.
-# Variables: SOLVER, SOLVER_DIR, SRC, ITER, T_END, SEEDS, WEIGHTS, OUT, HSEVAL, EXTRA_CONVERT, EXTRA_SOLVER
+
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 SOLVER_DIR="${SOLVER_DIR:-$REPO_ROOT/src/modules/solve}"
-# SOLVER_DIR may be either a directory with sources/binary or the solver binary itself
+
 if [ -z "${SOLVER:-}" ]; then
     if [ -f "$SOLVER_DIR" ]; then
         SOLVER="$SOLVER_DIR"
