@@ -10,6 +10,9 @@
 #   SOLVER          путь к бинарнику solve          (по умолчанию <repo>/src/modules/solve)
 #   WEIGHTS         json с весами для --weights     (по умолчанию bench/weights_xhstt.json)
 #   SKIP_INSTANCES  basename'ы файлов, которые не берём при запуске без аргументов
+#   SHARD           "k/N" (k от 1 до N): прогнать только k-й шард. Все инстансы всех архивов
+#                   сортируются по (архив, Id) и раздаются по кругу: инстанс i идёт в шард (i mod N)+1.
+#                   Без SHARD — прогон целиком.
 #   HSEVAL_BIN      путь к hseval (иначе ищется в PATH и в bench/vendor)
 #
 # Аргументы: пути к .xml-архивам. Без аргументов берутся все bench/instances/*.xml.
@@ -25,6 +28,23 @@ ITER="${ITER:-10000000}"
 SEEDS="${SEEDS:-1}"
 OUT="${OUT:-bench-results}"
 SKIP_INSTANCES="${SKIP_INSTANCES:-}"
+SHARD="${SHARD:-}"
+
+shard_k=1
+shard_n=1
+if [ -n "$SHARD" ]; then
+  if [[ ! "$SHARD" =~ ^([0-9]+)/([0-9]+)$ ]]; then
+    echo "bad SHARD='$SHARD' (expected k/N, e.g. 3/16)" >&2
+    exit 1
+  fi
+  shard_k="${BASH_REMATCH[1]}"
+  shard_n="${BASH_REMATCH[2]}"
+  if [ "$shard_n" -lt 1 ] || [ "$shard_k" -lt 1 ] || [ "$shard_k" -gt "$shard_n" ]; then
+    echo "bad SHARD='$SHARD': need 1 <= k <= N" >&2
+    exit 1
+  fi
+  echo "shard: $shard_k/$shard_n"
+fi
 
 BENCH_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$BENCH_DIR/../.." && pwd)"
@@ -106,6 +126,7 @@ add_row() {
   echo "$*" >> "$CSV"
 }
 
+shard_idx=0     # сквозной номер инстанса (по всем архивам) для раздачи по шардам
 fail=0
 n_ok=0
 n_unsupported=0
@@ -140,8 +161,27 @@ for xml in "${INSTANCES[@]}"; do
   mkdir -p "$arch_out"
   convert_log="$arch_out/convert.log"
 
+  # 0) шардирование: оставляем только свои инстансы архива
+  inst_args=()
+  if [ -n "$SHARD" ]; then
+    mapfile -t all_ids < <(grep -oE '<Instance[[:space:]]+Id="[^"]*"' "$xml" | sed 's/^.*Id="//; s/"$//' | LC_ALL=C sort)
+    n_mine=0
+    for id in "${all_ids[@]}"; do
+      if [ $((shard_idx % shard_n)) -eq $((shard_k - 1)) ]; then
+        inst_args+=(--instance "$id")
+        n_mine=$((n_mine + 1))
+      fi
+      shard_idx=$((shard_idx + 1))
+    done
+    if [ "$n_mine" -eq 0 ]; then
+      echo "[$stem] shard $shard_k/$shard_n: no instances for this shard"
+      continue
+    fi
+    echo "[$stem] shard $shard_k/$shard_n: $n_mine of ${#all_ids[@]} instance(s)"
+  fi
+
   # 1) конвертация: архив -> <arch_out>/<instance>/{settings.json,mapping.json}
-  if ! python3 "$BENCH_DIR/xhstt2settings.py" "$xml" --out "$arch_out" > "$convert_log" 2>&1; then
+  if ! python3 "$BENCH_DIR/xhstt2settings.py" "$xml" --out "$arch_out" ${inst_args[@]+"${inst_args[@]}"} > "$convert_log" 2>&1; then
     echo "[$stem] convert FAILED; tail of $convert_log:" >&2
     tail -n 20 "$convert_log" >&2
     for seed in $SEEDS; do

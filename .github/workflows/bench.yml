@@ -44,9 +44,14 @@ env:
 
 jobs:
   xhstt-bench:
-    name: XHSTT full bench
+    name: XHSTT bench ${{ matrix.shard }}/16
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        # число шардов должно совпадать с SHARDS в env и с --expected в xhstt-merge
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v4
 
@@ -63,12 +68,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .github/bench/vendor
-          key: hseval-v1-${{ runner.os }}
+          # ключ зависит от установщика и от контрольной суммы артефакта:
+          # сменили HSEVAL_URL/HSEVAL_SHA256 или скрипт -> кеш пересоздаётся
+          key: hseval-v2-${{ runner.os }}-${{ hashFiles('.github/bench/install_hseval.sh') }}-${{ vars.HSEVAL_SHA256 }}
 
       - name: Install HSEval (optional)
         continue-on-error: true
         env:
           HSEVAL_URL: ${{ vars.HSEVAL_URL }}
+          HSEVAL_SHA256: ${{ vars.HSEVAL_SHA256 }}
         run: |
           set -euo pipefail
           bash "$BENCH_DIR/install_hseval.sh"
@@ -79,7 +87,7 @@ jobs:
       - name: Syntax check
         run: |
           set -euo pipefail
-          python3 -m py_compile "$BENCH_DIR/xhstt2settings.py" "$BENCH_DIR/settings2xhstt.py"
+          python3 -m py_compile "$BENCH_DIR/xhstt2settings.py" "$BENCH_DIR/settings2xhstt.py" "$BENCH_DIR/merge_results.py"
           bash -n "$BENCH_DIR/run_bench.sh"
 
       - name: Build solver
@@ -92,6 +100,7 @@ jobs:
         env:
           ITER: ${{ env.XHSTT_ITERATIONS }}
           SEEDS: ${{ env.XHSTT_SEEDS }}
+          SHARD: "${{ matrix.shard }}/${{ env.SHARDS }}"
           OUT: ${{ github.workspace }}/bench-results
         run: |
           set -euo pipefail
@@ -102,6 +111,47 @@ jobs:
           else
             "$BENCH_DIR/run_bench.sh"
           fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### XHSTT shard ${{ matrix.shard }}/${{ env.SHARDS }}"
+            echo '```'
+            cat bench-results/summary.txt 2>/dev/null || echo "no summary"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xhstt-shard-${{ matrix.shard }}
+          path: bench-results
+
+  xhstt-merge:
+    name: XHSTT merge + validate
+    needs: xhstt-bench
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: xhstt-shard-*
+          path: shards
+          # без merge-multiple: каждый шард в своей папке shards/xhstt-shard-N/
+
+      - name: Merge shards
+        id: merge
+        run: |
+          set -euo pipefail
+          python3 "$BENCH_DIR/merge_results.py" shards --out bench-results --expected "$SHARDS"
 
       - name: Validate supported results
         if: always()
