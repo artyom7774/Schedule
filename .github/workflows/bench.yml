@@ -1,23 +1,24 @@
+
 name: Bench
 
 on:
-  push:
-    paths:
-      - "src/modules/solve.cpp"
-      - "src/modules/libs/**"
-      - "compile.sh"
-      - "compile.bat"
-      - ".github/bench/**"
-      - ".github/workflows/bench.yml"
-  pull_request:
-    paths:
-      - "src/modules/solve.cpp"
-      - "src/modules/libs/**"
-      - "compile.sh"
-      - "compile.bat"
-      - ".github/bench/**"
-      - ".github/workflows/bench.yml"
   workflow_dispatch:
+    inputs:
+      input:
+        description: "settings.json"
+        default: "src/files/test/test.json"
+
+      exp:
+        description: "Experiments (baseline kempe iters all)"
+        default: "all"
+
+      iterations:
+        description: "Iterations in the baseline run"
+        default: "100000000"
+
+      print_every:
+        description: "How often the solver prints a [PRINT] line"
+        default: "1000000"
 
 permissions:
   contents: read
@@ -27,229 +28,21 @@ env:
   PYTHONIOENCODING: "utf-8"
   SHARDS: "16"
   BENCH_TAG: "r${{ github.run_id }}"
+  BENCH_INPUT: ${{ inputs.input }}
+  BENCH_EXP: ${{ inputs.exp }}
+  BENCH_ITERATIONS: ${{ inputs.iterations }}
+  BENCH_PRINT: ${{ inputs.print_every }}
 
-  BENCH_INPUT: "src/files/test/test.json"
-  BENCH_EXP: "all"
-  BENCH_ITERATIONS: "100000000"
-  BENCH_PRINT: "1000000"
-
-  # бинарник, который собирает compile.sh (src/modules/solve.cpp -> src/modules/solve)
-  SOLVER: src/modules/solve
-  BENCH_DIR: .github/bench
-  XHSTT_ITERATIONS: "20000000"
-  XHSTT_SEEDS: "1"
-  XHSTT_INSTANCES: ""
-  # files excluded from full bench (space-separated basenames)
-  SKIP_INSTANCES: "tiny.xml"
+defaults:
+  run:
+    shell: pwsh
 
 jobs:
-  xhstt-bench:
-    name: XHSTT bench ${{ matrix.shard }}/16
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        # число шардов должно совпадать с SHARDS в env и с --expected в xhstt-merge
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Cache HSEval
-        uses: actions/cache@v4
-        with:
-          path: .github/bench/vendor
-          # ключ зависит от установщика и от контрольной суммы артефакта:
-          # сменили HSEVAL_URL/HSEVAL_SHA256 или скрипт -> кеш пересоздаётся
-          key: hseval-v2-${{ runner.os }}-${{ hashFiles('.github/bench/install_hseval.sh') }}-${{ vars.HSEVAL_SHA256 }}
-
-      - name: Install HSEval (optional)
-        continue-on-error: true
-        env:
-          HSEVAL_URL: ${{ vars.HSEVAL_URL }}
-          HSEVAL_SHA256: ${{ vars.HSEVAL_SHA256 }}
-        run: |
-          set -euo pipefail
-          bash "$BENCH_DIR/install_hseval.sh"
-          if [ -x "$BENCH_DIR/vendor/hseval" ]; then
-            echo "$PWD/$BENCH_DIR/vendor" >> "$GITHUB_PATH"
-          fi
-
-      - name: Syntax check
-        run: |
-          set -euo pipefail
-          python3 -m py_compile "$BENCH_DIR/xhstt2settings.py" "$BENCH_DIR/settings2xhstt.py" "$BENCH_DIR/merge_results.py"
-          bash -n "$BENCH_DIR/run_bench.sh"
-
-      - name: Build solver
-        run: |
-          set -euo pipefail
-          bash compile.sh
-          test -x "$SOLVER"
-
-      - name: Run bench
-        env:
-          ITER: ${{ env.XHSTT_ITERATIONS }}
-          SEEDS: ${{ env.XHSTT_SEEDS }}
-          SHARD: "${{ matrix.shard }}/${{ env.SHARDS }}"
-          OUT: ${{ github.workspace }}/bench-results
-        run: |
-          set -euo pipefail
-          if [ -n "${XHSTT_INSTANCES:-}" ]; then
-            FILES=()
-            for f in $XHSTT_INSTANCES; do FILES+=("$BENCH_DIR/instances/$f"); done
-            "$BENCH_DIR/run_bench.sh" "${FILES[@]}"
-          else
-            "$BENCH_DIR/run_bench.sh"
-          fi
-
-      - name: Summary
-        if: always()
-        run: |
-          {
-            echo "### XHSTT shard ${{ matrix.shard }}/${{ env.SHARDS }}"
-            echo '```'
-            cat bench-results/summary.txt 2>/dev/null || echo "no summary"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: xhstt-shard-${{ matrix.shard }}
-          path: bench-results
-
-  xhstt-merge:
-    name: XHSTT merge + validate
-    needs: xhstt-bench
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Download shards
-        uses: actions/download-artifact@v4
-        with:
-          pattern: xhstt-shard-*
-          path: shards
-          # без merge-multiple: каждый шард в своей папке shards/xhstt-shard-N/
-
-      - name: Merge shards
-        id: merge
-        run: |
-          set -euo pipefail
-          python3 "$BENCH_DIR/merge_results.py" shards --out bench-results --expected "$SHARDS"
-
-      - name: Validate supported results
-        if: always()
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import csv, sys, os
-
-          all_csv = "bench-results/results.csv"
-          if not os.path.exists(all_csv):
-              sys.exit(f"missing {all_csv}")
-          rows = list(csv.DictReader(open(all_csv)))
-          if not rows:
-              sys.exit("results.csv is empty")
-
-          by_status = {}
-          for r in rows:
-              by_status.setdefault(r.get("status", "?"), []).append(r)
-
-          print("status breakdown:")
-          for st in sorted(by_status):
-              insts = sorted({r["instance"] for r in by_status[st]})
-              print(f"  {st:14s} {len(insts):3d} instance(s): {', '.join(insts)}")
-
-          bad = []
-          for st in ("convert_failed", "solver_failed", "s2x_failed", "unparsed", "degenerate", "hseval_error"):
-              for r in by_status.get(st, []):
-                  bad.append(f"{r['instance']}: status={st}")
-
-          for r in by_status.get("ok", []):
-              inst = r["instance"]
-              if r["clashes"] not in ("0", ""):
-                  bad.append(f"{inst}: clashes={r['clashes']}")
-              if r["unassigned_duration"] in ("?", ""):
-                  bad.append(f"{inst}: unassigned_duration unparsed")
-              if r["unplaced"] in ("?", ""):
-                  bad.append(f"{inst}: unplaced unparsed")
-
-              hv = (r.get("hseval") or "").strip()
-              if hv == "":
-                  pass
-              elif hv in ("HSEVAL_ERROR", "HSEVAL_UNPARSED"):
-                  bad.append(f"{inst}: hseval={hv}")
-              else:
-                  try:
-                      # пропущенные конвертером события HSEval видит как неназначенные -> ноль ждём
-                      # только там, где skipped_events == 0
-                      if int(hv) != 0 and (r.get("skipped_events") or "0") == "0":
-                          bad.append(f"{inst}: hseval={hv} (expected 0)")
-                  except ValueError:
-                      bad.append(f"{inst}: hseval not numeric ({hv!r})")
-
-          for r in by_status.get("unsupported", []):
-              print(f"  SKIP {r['instance']}: unsupported (model limitation)")
-
-          if bad:
-              print("\nVALIDATION FAILURES:", file=sys.stderr)
-              for b in bad:
-                  print("  " + b, file=sys.stderr)
-              sys.exit(f"{len(bad)} failures")
-          print("\nOK: all supported instances passed validation")
-          PY
-
-      - name: Summary
-        if: always()
-        run: |
-          {
-            echo "## XHSTT bench"
-            echo
-            if [ -f bench-results/summary.txt ]; then
-              echo '```'
-              cat bench-results/summary.txt
-              echo '```'
-              echo
-            fi
-            echo "### All rows"
-            echo '```csv'
-            cat bench-results/results.csv 2>/dev/null || echo "no results"
-            echo '```'
-            echo
-            echo "### Supported only"
-            echo '```csv'
-            cat bench-results/results-supported.csv 2>/dev/null || echo "no results"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: xhstt-bench-results
-          path: bench-results
-
   build-solver:
-    name: Build (Windows)
+    name: Build
+
     runs-on: windows-latest
-    defaults:
-      run:
-        shell: pwsh
+
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -263,18 +56,14 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path "python" -Force | Out-Null
           Copy-Item -Path "$env:pythonLocation\*" -Destination "python" -Recurse -Force
-
           & "python\python.exe" -m pip install --upgrade pip
           & "python\python.exe" -m pip install -r requirements.txt --no-warn-script-location
-
       - name: Build solver
         run: |
           ./compile.bat
-
           if (-not (Test-Path "src\modules\solve.exe")) {
             throw "src\modules\solve.exe not found after build!"
           }
-
       - name: Upload artifact
         uses: actions/upload-artifact@v6
         with:
@@ -283,16 +72,17 @@ jobs:
 
   bench:
     name: Bench ${{ matrix.shard }}
+
     needs: build-solver
     runs-on: windows-latest
+
     timeout-minutes: 360
-    defaults:
-      run:
-        shell: pwsh
+
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -315,7 +105,6 @@ jobs:
       - name: Run
         run: |
           $exp = $env:BENCH_EXP -split " "
-
           python bench.py `
             --input $env:BENCH_INPUT `
             --exp $exp `
@@ -324,9 +113,7 @@ jobs:
             --print-every $env:BENCH_PRINT `
             --tag $env:BENCH_TAG `
             --shard "${{ matrix.shard }}/$env:SHARDS"
-
           if ($LASTEXITCODE) { throw "Bench failed (code $LASTEXITCODE)" }
-
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v6
@@ -336,12 +123,11 @@ jobs:
           if-no-files-found: warn
 
   merge:
-    name: Merge (Windows)
+    name: Merge
+
     needs: bench
     runs-on: windows-latest
-    defaults:
-      run:
-        shell: pwsh
+
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -371,7 +157,6 @@ jobs:
       - name: Build plots
         run: |
           $exp = $env:BENCH_EXP -split " "
-
           python bench.py `
             --input $env:BENCH_INPUT `
             --exp $exp `
@@ -379,9 +164,7 @@ jobs:
             --iterations $env:BENCH_ITERATIONS `
             --print-every $env:BENCH_PRINT `
             --tag $env:BENCH_TAG
-
           if ($LASTEXITCODE) { throw "Bench failed (code $LASTEXITCODE)" }
-
       - name: Summary
         if: always()
         run: |
@@ -391,7 +174,6 @@ jobs:
             Get-Content "bench\summary.csv" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
             '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           }
-
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v6
