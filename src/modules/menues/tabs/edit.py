@@ -84,7 +84,8 @@ class TabEdit(QWidget):
         self.shifts = {cls: shiftGetClass(settings, cls) for cls in self.classes}
         self.classesByShift = {shift: [cls for cls in self.classes if self.shifts.get(cls, 0) == shift] for shift in range(self.shiftsCount)}
 
-        self.classroomsEnabled = bool(settings.get("classrooms", {}).get("enable", 0))
+        self.classroomsEnabled = editor.roomsEnabled(settings)
+        self.roomNames = editor.roomNames(settings) if self.classroomsEnabled else []
 
         self.redBrush = QBrush(QColor(f"#{COLORS['red']}"))
         self.yellowBrush = QBrush(QColor(f"#{COLORS['yellow']}"))
@@ -102,14 +103,14 @@ class TabEdit(QWidget):
 
         mode = self.window.objects.get("edit_mode", 0)
 
-        if not (0 <= mode <= 1):
+        if not (0 <= mode <= (2 if self.classroomsEnabled else 1)):
             mode = 0
 
         self.mode = mode
-        self.selectedKey = "edit_selected" if mode == 0 else "edit_teacher_selected"
+        self.selectedKey = ("edit_selected", "edit_teacher_selected", "edit_room_selected")[mode]
 
         self.modeComboBox = QComboBox(parent=self)
-        self.modeComboBox.addItems([translate("menu.main.tab.edit.classes"), translate("menu.main.tab.edit.teachers")])
+        self.modeComboBox.addItems([translate("menu.main.tab.edit.classes"), translate("menu.main.tab.edit.teachers")] + ([translate("menu.main.tab.edit.rooms")] if self.classroomsEnabled else []))
         self.modeComboBox.setFont(FONT)
 
         self.modeComboBox.blockSignals(True)
@@ -125,7 +126,7 @@ class TabEdit(QWidget):
         self.items.itemClicked.connect(lambda: self.itemsItemClicked())
         self.items.setFont(FONT)
 
-        items = self.classes if mode == 0 else self.teachers
+        items = self.names()
 
         self.items.addItems(items)
 
@@ -223,6 +224,9 @@ class TabEdit(QWidget):
         self.info.hide()
 
         self.refresh()
+
+    def names(self) -> list:
+        return (self.classes, self.teachers, self.roomNames)[self.mode]
 
     def buttons(self) -> list:
         return [self.deletePushButton, self.addPushButton, self.undoPushButton, self.revertPushButton]
@@ -437,8 +441,11 @@ class TabEdit(QWidget):
                     if self.mode == 0:
                         self.updateClassCell(table, day, lesson)
 
-                    else:
+                    elif self.mode == 1:
                         self.updateTeacherCell(table, classes, shift, day, lesson)
+
+                    else:
+                        self.updateRoomCell(table, classes, day, lesson)
 
         finally:
             table.blockSignals(False)
@@ -525,6 +532,37 @@ class TabEdit(QWidget):
         if item.background() != newBrush:
             item.setBackground(newBrush)
 
+    def updateRoomCell(self, table: QTableWidget, classes: list, day: int, lesson: int) -> None:
+        item = table.item(lesson, day)
+
+        text = []
+        tooltip = []
+
+        lessons = editor.roomLessons(self.answer, classes, self.selected, day, lesson)
+
+        for cls, subject, teachers in lessons:
+            text.append(f"{subject} - {cls}")
+
+            tooltip.append(f"{subject} - {cls} - {', '.join(teachers)}" if teachers else f"{subject} - {cls}")
+
+        problem = len(lessons) > 1
+
+        if problem:
+            tooltip.append(f"{translate('menu.main.tab.edit.conflict.room')}: {self.selected}")
+
+        newText = "\n".join(text) if text else "-"
+        newTooltip = "\n".join(tooltip)
+        newBrush = self.redBrush if problem else self.defaultBrush
+
+        if item.text() != newText:
+            item.setText(newText)
+
+        if item.toolTip() != newTooltip:
+            item.setToolTip(newTooltip)
+
+        if item.background() != newBrush:
+            item.setBackground(newBrush)
+
     def addPoolItem(self, text: str, cls: str, subject: str) -> None:
         item = QListWidgetItem(text)
 
@@ -545,6 +583,20 @@ class TabEdit(QWidget):
 
                 return
 
+            if self.mode == 2:
+                for (cls, day, lesson), reasons in sorted(self.conflicts.items(), key=lambda element: (element[0][1], element[0][2], element[0][0])):
+                    for name, value in reasons:
+                        if name == "noroom":
+                            item = QListWidgetItem(f"{value} - {cls} - {translate('day.' + str(day))} {lesson + 1}")
+
+                            item.setData(Qt.UserRole, value)
+                            item.setData(Qt.UserRole + 1, cls)
+                            item.setData(Qt.UserRole + 2, (day, lesson))
+
+                            self.poolList.addItem(item)
+
+                return
+
             for cls, subject, left in self.teachersPools.get(self.selected, []):
                 self.addPoolItem(f"{subject} - {cls} - {left}", cls, subject)
 
@@ -558,6 +610,9 @@ class TabEdit(QWidget):
         if self.mode == 0:
             conflictClasses = {key[0] for key in self.conflicts}
 
+        elif self.mode == 2:
+            problems = {value for reasons in self.conflicts.values() for name, value in reasons if name == "room"}
+
         else:
             for (cls, day, lesson), reasons in self.conflicts.items():
                 subjects = set()
@@ -565,6 +620,11 @@ class TabEdit(QWidget):
                 for name, value in reasons:
                     if name in ("unavailable", "busy"):
                         problems.add(value)
+
+                    elif name == "room":
+                        for subject, teachers, rooms in editor.entries(editor.getCell(self.answer, cls, day, lesson)):
+                            if value in rooms:
+                                problems.update(teachers)
 
                     else:
                         subjects.update(value.split(" / "))
@@ -577,16 +637,20 @@ class TabEdit(QWidget):
         self.items.setUpdatesEnabled(False)
 
         try:
-            for index, name in enumerate(self.classes if self.mode == 0 else self.teachers):
+            for index, name in enumerate(self.names()):
                 item = self.items.item(index)
 
                 if self.mode == 0:
                     red = name in conflictClasses
                     yellow = bool(self.pools.get(name))
 
-                else:
+                elif self.mode == 1:
                     red = name in problems
                     yellow = bool(self.teachersPools.get(name))
+
+                else:
+                    red = name in problems
+                    yellow = False
 
                 if red:
                     brush = self.redBrush
@@ -701,7 +765,7 @@ class TabEdit(QWidget):
         self.calculate()
 
     def tabsCurrentChanged(self, idx: int) -> None:
-        if self.mode == 1:
+        if self.mode != 0:
             self.window.objects["edit_shift_selected"] = idx
 
             if self.answer is not None and self.selected is not None and idx in self.dirtyShifts:
@@ -741,6 +805,10 @@ class TabEdit(QWidget):
             if self.mode == 0:
                 removed += editor.removeLesson(self.answer, self.selected, day, lesson)
 
+            elif self.mode == 2:
+                for cls in self.shiftClasses():
+                    removed += [f"{subject} - {cls}" for subject in editor.releaseRoom(self.answer, cls, day, lesson, self.selected)]
+
             else:
                 for cls in self.shiftClasses():
                     removed += [f"{subject} - {cls}" for subject in editor.removeTeacherLesson(self.answer, self.selected, cls, day, lesson)]
@@ -750,20 +818,167 @@ class TabEdit(QWidget):
 
             return
 
-        self.commit(f"{translate('menu.main.tab.edit.log.deleted')}: {', '.join(removed)}")
+        self.commit(f"{translate('menu.main.tab.edit.log.room_released' if self.mode == 2 else 'menu.main.tab.edit.log.deleted')}: {', '.join(removed)}")
 
     def deletePushButtonClicked(self) -> None:
         self.deleteCells(self.selectedCells())
 
     def openMenu(self, day: int, lesson: int) -> None:
-        if not self.addMenu(day, lesson):
+        if self.mode == 2:
+            self.openRoomMenu(day, lesson)
+
+            return
+
+        available = self.addMenu(day, lesson)
+        targets = self.roomTargets(day, lesson)
+
+        if not available and not targets:
             return
 
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
         menu.setFont(FONT)
 
-        self.addMenu(day, lesson, menu)
+        if available:
+            self.addMenu(day, lesson, menu)
+
+        if targets:
+            if available:
+                menu.addSeparator()
+
+            self.roomMenu(day, lesson, menu, targets)
+
+        menu.exec_(QCursor.pos())
+
+    def roomTargets(self, day: int, lesson: int) -> list:
+        if not self.classroomsEnabled or self.mode == 2:
+            return []
+
+        settings = self.window.settings
+
+        result = []
+
+        if self.mode == 0:
+            classes = [self.selected]
+
+        else:
+            classes = self.shiftClasses()
+
+        for cls in classes:
+            if self.shifts.get(cls, 0) != self.currentShift():
+                continue
+
+            for subject, teachers, rooms in editor.entries(editor.getCell(self.answer, cls, day, lesson)):
+                for teacher in editor.roomTeachers(settings, teachers, subject):
+                    if self.mode == 1 and teacher != self.selected:
+                        continue
+
+                    result.append((cls, subject, teacher))
+
+        return result
+
+    def roomMenu(self, day: int, lesson: int, menu: QMenu, targets: list) -> None:
+        settings = self.window.settings
+
+        for cls, subject, teacher in targets:
+            current = editor.roomOf(settings, self.answer, cls, day, lesson, subject, teacher)
+
+            title = f"{translate('menu.main.tab.edit.room')}: {subject}"
+
+            if self.mode == 1:
+                title += f" - {cls}"
+
+            else:
+                title += f" - {teacher}"
+
+            title += f" ({current if current else translate('menu.main.tab.edit.room.none')})"
+
+            submenu = menu.addMenu(title)
+            submenu.setFont(FONT)
+
+            action = QAction(translate("menu.main.tab.edit.room.none"), submenu)
+            action.setCheckable(True)
+            action.setChecked(current is None)
+            action.triggered.connect(lambda *_, c=cls, s=subject, t=teacher: QTimer.singleShot(0, lambda: self.setRoomFor(c, day, lesson, s, t, None)))
+
+            submenu.addAction(action)
+
+            free = editor.freeRooms(settings, self.answer, self.shifts, cls, day, lesson, subject, teacher)
+
+            if not free:
+                empty = QAction(translate("menu.main.tab.edit.room.no_free"), submenu)
+                empty.setEnabled(False)
+
+                submenu.addAction(empty)
+
+            for room in free:
+                action = QAction(room, submenu)
+                action.setCheckable(True)
+                action.setChecked(room == current)
+                action.triggered.connect(lambda *_, c=cls, s=subject, t=teacher, r=room: QTimer.singleShot(0, lambda: self.setRoomFor(c, day, lesson, s, t, r)))
+
+                submenu.addAction(action)
+
+    def setRoomFor(self, cls: str, day: int, lesson: int, subject: str, teacher: str, room) -> None:
+        if self.shifts.get(cls, 0) != self.currentShift():
+            self.log(translate("menu.main.tab.edit.log.other_shift"))
+
+            return
+
+        self.snapshot()
+
+        editor.setRoom(self.window.settings, self.answer, cls, day, lesson, subject, teacher, room)
+
+        if room:
+            text = f"{translate('menu.main.tab.edit.log.room_set')}: {room} - {subject} - {cls}"
+
+        else:
+            text = f"{translate('menu.main.tab.edit.log.room_released')}: {subject} - {cls}"
+
+        self.commit(text)
+
+    def roomOptions(self, day: int, lesson: int) -> tuple:
+        settings = self.window.settings
+
+        shift = self.currentShift()
+
+        busy = self.selected in editor.roomsAt(settings, self.answer, self.shifts, shift, day, lesson)
+
+        result = []
+
+        for cls in self.shiftClasses():
+            for subject, teachers, rooms in editor.entries(editor.getCell(self.answer, cls, day, lesson)):
+                pairs = editor.pairRooms(settings, teachers, subject, rooms)
+
+                for teacher in editor.roomTeachers(settings, teachers, subject):
+                    if self.selected in editor.roomCandidates(settings, teacher, subject) and pairs.get(teacher) != self.selected:
+                        result.append((cls, subject, teacher))
+
+        return result, busy
+
+    def openRoomMenu(self, day: int, lesson: int) -> None:
+        options, busy = self.roomOptions(day, lesson)
+
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        menu.setFont(FONT)
+
+        if not options:
+            action = QAction(translate("menu.main.tab.edit.room.nothing"), menu)
+            action.setEnabled(False)
+
+            menu.addAction(action)
+
+        for cls, subject, teacher in options:
+            action = QAction(f"{subject} - {cls} - {teacher}", menu)
+            action.setEnabled(not busy)
+
+            if busy:
+                action.setToolTip(translate("menu.main.tab.edit.conflict.room"))
+
+            action.triggered.connect(lambda *_, c=cls, s=subject, t=teacher: QTimer.singleShot(0, lambda: self.setRoomFor(c, day, lesson, s, t, self.selected)))
+
+            menu.addAction(action)
 
         menu.exec_(QCursor.pos())
 
@@ -787,7 +1002,7 @@ class TabEdit(QWidget):
 
         self.snapshot()
 
-        replaced = editor.addLesson(self.window.settings, self.answer, cls, day, lesson, subject)
+        replaced = editor.addLesson(self.window.settings, self.answer, cls, day, lesson, subject, self.shifts)
 
         if replaced is None:
             self.window.objects["history"].pop()
@@ -805,6 +1020,9 @@ class TabEdit(QWidget):
 
     def addMenu(self, day: int, lesson: int, menu: QMenu = None) -> list:
         available = []
+
+        if self.mode == 2:
+            return available
 
         if self.mode == 0:
             for subject, left in self.pools.get(self.selected, {}).items():
@@ -842,7 +1060,28 @@ class TabEdit(QWidget):
 
         self.openMenu(cells[0][0], cells[0][1])
 
+    def autoRoom(self, cls: str, day: int, lesson: int) -> None:
+        self.snapshot()
+
+        editor.assignCell(self.window.settings, self.answer, self.shifts, cls, day, lesson)
+
+        if editor.conflicts(self.window.settings, self.answer, self.shifts).get((cls, day, lesson), []) == self.conflicts.get((cls, day, lesson), []):
+            self.answer = self.window.objects["history"].pop()
+
+            self.log(translate("menu.main.tab.edit.log.room_failed"))
+
+            return
+
+        self.commit(f"{translate('menu.main.tab.edit.log.room_auto')}: {cls}")
+
     def poolListItemDoubleClicked(self, item) -> None:
+        if self.mode == 2:
+            day, lesson = item.data(Qt.UserRole + 2)
+
+            self.autoRoom(item.data(Qt.UserRole + 1), day, lesson)
+
+            return
+
         cells = self.selectedCells()
 
         if len(cells) != 1:

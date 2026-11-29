@@ -1,15 +1,16 @@
-from PySide6.QtWidgets import QTextEdit, QWidget, QPushButton, QLabel, QLineEdit, QScrollArea, QVBoxLayout, QGridLayout, QStyle, QStyleOptionButton, QStylePainter
+from PySide6.QtWidgets import QFrame, QTextEdit, QWidget, QPushButton, QLabel, QLineEdit, QScrollArea, QVBoxLayout, QGridLayout, QStyle, QStyleOptionButton, QStylePainter
 
 from PySide6.QtCore import QProcess, QTimer, Qt
 from PySide6.QtGui import QTextCursor
 
-from src.modules.widgets import NoFocusPushButton
+from src.modules.widgets import NoFocusPushButton, ChartWidget
 
 from src.variables import *
 
 import shutil
 import stat
 import json
+import math
 import time
 
 
@@ -66,6 +67,10 @@ class CollapsibleSection(QWidget):
 
 class TabRun(QWidget):
     stdTextEdit = None
+    chartFrame = None
+    chart = None
+    buffer = ""
+    consoleBuffer = ""
     process = None
     time = 0
 
@@ -81,6 +86,21 @@ class TabRun(QWidget):
             TabRun.stdTextEdit.setParent(self)
 
         self.stdTextEdit = TabRun.stdTextEdit
+
+        if TabRun.chartFrame is None:
+            TabRun.chartFrame = QFrame(parent=self)
+            TabRun.chartFrame.setFrameShape(QFrame.StyledPanel)
+
+            TabRun.chart = ChartWidget([], parent=TabRun.chartFrame)
+
+        else:
+            TabRun.chartFrame.setParent(self)
+
+        self.chartFrame = TabRun.chartFrame
+        self.chart = TabRun.chart
+
+        self.chartFrame.show()
+        self.chart.show()
 
         self.settingsRama = QScrollArea(parent=self)
         self.settingsRama.setWidgetResizable(True)
@@ -102,6 +122,8 @@ class TabRun(QWidget):
         self.weights = {}
 
         self.initializate()
+
+        self.chart.setNames(list(self.weights.keys()))
 
         self.stdTextEdit.setReadOnly(True)
         self.stdTextEdit.setFont(ANOTHER_FONT)
@@ -233,6 +255,7 @@ class TabRun(QWidget):
             return
 
         data[name] = value
+
         self.save(type, data)
 
     def runPushButtonClicked(self, warnings: int = 0):
@@ -270,6 +293,11 @@ class TabRun(QWidget):
 
         self.stdTextEdit.clear()
 
+        self.chart.clear(int(self.parameters["iterations"]))
+
+        TabRun.buffer = ""
+        TabRun.consoleBuffer = ""
+
         self.runPushButton.setDisabled(True)
         self.warningsPushButton.setDisabled(True)
 
@@ -288,6 +316,7 @@ class TabRun(QWidget):
 
             "--iterations",    f"{self.parameters['iterations']}",
             "--cooling",       f"{self.parameters['cooling']}",
+            "--print",         f"1000000",
 
             "--kempe-chance",  f"{self.kempe['chance']}",
             "--kempe-units",   f"{self.kempe['units']}",
@@ -318,20 +347,96 @@ class TabRun(QWidget):
         self.stdTextEdit.ensureCursorVisible()
 
     def stdout(self):
-        self.update()
-        self.stdTextEdit.insertPlainText(bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace"))
-        self.update()
+        text = bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace")
+
+        self.show(text)
+
+        self.feed(text)
+
+    @staticmethod
+    def isFirstPrint(line: str) -> bool:
+        line = line.strip()
+
+        if not line.startswith("[PRINT]"):
+            return False
+
+        head = line[len("[PRINT]"):].partition("|")[0].split()
+
+        try:
+            return len(head) > 0 and float(head[0]) == 0
+
+        except ValueError:
+            return False
+
+    def show(self, text: str, flush: bool = False) -> None:
+        TabRun.consoleBuffer += text
+
+        *lines, TabRun.consoleBuffer = TabRun.consoleBuffer.split("\n")
+
+        shown = [line + "\n" for line in lines if not self.isFirstPrint(line)]
+
+        if flush and TabRun.consoleBuffer:
+            if not self.isFirstPrint(TabRun.consoleBuffer):
+                shown.append(TabRun.consoleBuffer)
+
+            TabRun.consoleBuffer = ""
+
+        if shown:
+            self.update()
+            self.stdTextEdit.insertPlainText("".join(shown))
+            self.update()
 
     def stderr(self):
+        text = bytes(self.process.readAllStandardError()).decode("utf-8", errors="replace")
+
         self.update()
-        self.stdTextEdit.insertPlainText(bytes(self.process.readAllStandardError()).decode("utf-8", errors="replace"))
+        self.stdTextEdit.insertPlainText(text)
         self.update()
+
+        self.feed(text)
+
+    def feed(self, text: str) -> None:
+        *lines, TabRun.buffer = (TabRun.buffer + text).split("\n")
+
+        for line in lines:
+            self.parseLine(line)
+
+    def parseLine(self, line: str) -> None:
+        line = line.strip()
+
+        if not line.startswith("[PRINT]") or TabRun.chart is None:
+            return
+
+        head, _, tail = line[len("[PRINT]"):].partition("|")
+
+        try:
+            iteration, temperature, total = (float(item) for item in head.split()[:3])
+            values = [float(item) for item in tail.split()]
+
+        except ValueError:
+            return
+
+        if len(head.split()) < 3 or not all(math.isfinite(item) for item in (iteration, temperature, total, *values)):
+            return
+
+        try:
+            TabRun.chart.addPoint(iteration, temperature, total, values)
+
+        except RuntimeError:
+            TabRun.chart = None
 
     def finish(self, code, status):
         self.runPushButton.setDisabled(False)
         self.warningsPushButton.setDisabled(False)
 
         self.timer.stop()
+
+        self.show("", flush=True)
+
+        if TabRun.buffer:
+            self.parseLine(TabRun.buffer)
+
+            TabRun.buffer = ""
 
         self.update()
         self.stdTextEdit.insertPlainText(f"\n=== Process finished with exit code {code} ===\n")

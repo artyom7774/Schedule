@@ -227,7 +227,184 @@ def removeLesson(answer: dict, cls: str, day: int, lesson: int) -> list:
     return removed
 
 
-def addLesson(settings: dict, answer: dict, cls: str, day: int, lesson: int, subject: str) -> list:
+def roomsEnabled(settings: dict) -> bool:
+    return bool(settings.get("classrooms", {}).get("enable", 0))
+
+
+def roomNames(settings: dict) -> list:
+    result = []
+
+    for group in settings.get("classrooms", {}).get("rooms", {}).values():
+        for room in group:
+            if room not in result:
+                result.append(room)
+
+    return list(natsort.natsorted(result))
+
+
+def roomCandidates(settings: dict, teacher: str, subject: str) -> list:
+    groups = []
+
+    for element in settings["teachers"].get(teacher, {}).get("subjects", []):
+        if element.get("subject") == subject:
+            groups = element.get("classrooms", []) or []
+
+    rooms = settings.get("classrooms", {}).get("rooms", {})
+
+    result = []
+
+    for group in groups:
+        for room in rooms.get(group, []):
+            if room not in result:
+                result.append(room)
+
+    return result
+
+
+def roomTeachers(settings: dict, teachers: list, subject: str) -> list:
+    return [teacher for teacher in teachers if roomCandidates(settings, teacher, subject)]
+
+
+def pairRooms(settings: dict, teachers: list, subject: str, classrooms: list) -> dict:
+    pairs = {}
+
+    left = list(classrooms)
+
+    for teacher in roomTeachers(settings, teachers, subject):
+        candidates = roomCandidates(settings, teacher, subject)
+
+        for room in left:
+            if room in candidates:
+                pairs[teacher] = room
+
+                left.remove(room)
+
+                break
+
+    return pairs
+
+
+def roomOf(settings: dict, answer: dict, cls: str, day: int, lesson: int, subject: str, teacher: str):
+    for name, teachers, rooms in entries(getCell(answer, cls, day, lesson)):
+        if name == subject and teacher in teachers:
+            return pairRooms(settings, teachers, name, rooms).get(teacher)
+
+    return None
+
+
+def roomsAt(settings: dict, answer: dict, shifts: dict, shift: int, day: int, lesson: int, skip: str = None) -> dict:
+    used = {}
+
+    for cls in classNames(settings):
+        if cls == skip or shifts.get(cls, 0) != shift:
+            continue
+
+        for subject, _, rooms in entries(getCell(answer, cls, day, lesson)):
+            for room in rooms:
+                used.setdefault(room, []).append((cls, subject))
+
+    return used
+
+
+def assignCell(settings: dict, answer: dict, shifts: dict, cls: str, day: int, lesson: int) -> None:
+    if not roomsEnabled(settings):
+        return
+
+    items = entries(getCell(answer, cls, day, lesson))
+
+    if not items:
+        return
+
+    taken = set(roomsAt(settings, answer, shifts, shifts.get(cls, 0), day, lesson, skip=cls))
+
+    result = []
+
+    for subject, teachers, rooms in items:
+        pairs = pairRooms(settings, teachers, subject, rooms)
+
+        chosen = []
+
+        for teacher in roomTeachers(settings, teachers, subject):
+            candidates = roomCandidates(settings, teacher, subject)
+
+            room = pairs.get(teacher)
+
+            if room is None or room in taken:
+                room = next((item for item in candidates if item not in taken), None)
+
+            if room is not None:
+                taken.add(room)
+
+                chosen.append(room)
+
+        result.append((subject, teachers, chosen))
+
+    setCell(answer, cls, day, lesson, cellFromEntries(result))
+
+
+def freeRooms(settings: dict, answer: dict, shifts: dict, cls: str, day: int, lesson: int, subject: str, teacher: str) -> list:
+    used = roomsAt(settings, answer, shifts, shifts.get(cls, 0), day, lesson, skip=cls)
+
+    mine = set()
+
+    for name, teachers, rooms in entries(getCell(answer, cls, day, lesson)):
+        for who, room in pairRooms(settings, teachers, name, rooms).items():
+            if not (name == subject and who == teacher):
+                mine.add(room)
+
+    return [room for room in roomCandidates(settings, teacher, subject) if room not in used and room not in mine]
+
+
+def setRoom(settings: dict, answer: dict, cls: str, day: int, lesson: int, subject: str, teacher: str, room) -> None:
+    result = []
+
+    for name, teachers, rooms in entries(getCell(answer, cls, day, lesson)):
+        if name == subject and teacher in teachers:
+            pairs = pairRooms(settings, teachers, name, rooms)
+
+            if room:
+                pairs[teacher] = room
+
+            else:
+                pairs.pop(teacher, None)
+
+            rooms = [pairs[who] for who in roomTeachers(settings, teachers, name) if who in pairs]
+
+        result.append((name, teachers, rooms))
+
+    setCell(answer, cls, day, lesson, cellFromEntries(result))
+
+
+def releaseRoom(answer: dict, cls: str, day: int, lesson: int, room: str) -> list:
+    result = []
+    released = []
+
+    for subject, teachers, rooms in entries(getCell(answer, cls, day, lesson)):
+        if room in rooms:
+            released.append(subject)
+
+            rooms = [item for item in rooms if item != room]
+
+        result.append((subject, teachers, rooms))
+
+    if released:
+        setCell(answer, cls, day, lesson, cellFromEntries(result))
+
+    return released
+
+
+def roomLessons(answer: dict, classes: list, room: str, day: int, lesson: int) -> list:
+    result = []
+
+    for cls in classes:
+        for subject, teachers, rooms in entries(getCell(answer, cls, day, lesson)):
+            if room in rooms:
+                result.append((cls, subject, teachers))
+
+    return result
+
+
+def addLesson(settings: dict, answer: dict, cls: str, day: int, lesson: int, subject: str, shifts: dict = None) -> list:
     if pool(settings, answer, cls).get(subject, 0) <= 0:
         return None
 
@@ -240,16 +417,22 @@ def addLesson(settings: dict, answer: dict, cls: str, day: int, lesson: int, sub
 
         setCell(answer, cls, day, lesson, cellFromEntries(current))
 
+        if shifts is not None:
+            assignCell(settings, answer, shifts, cls, day, lesson)
+
         return []
 
     replaced = [s for s, _, _ in current]
 
     setCell(answer, cls, day, lesson, cellFromEntries([(subject, teachers, [])]))
 
+    if shifts is not None:
+        assignCell(settings, answer, shifts, cls, day, lesson)
+
     return replaced
 
 
-def swapLessons(answer: dict, cls: str, first: tuple, second: tuple) -> None:
+def swapLessons(answer: dict, cls: str, first: tuple, second: tuple, settings: dict = None, shifts: dict = None) -> None:
     a = copy.deepcopy(getCell(answer, cls, first[0], first[1]))
     b = copy.deepcopy(getCell(answer, cls, second[0], second[1]))
 
@@ -261,6 +444,10 @@ def swapLessons(answer: dict, cls: str, first: tuple, second: tuple) -> None:
 
     setCell(answer, cls, first[0], first[1], b)
     setCell(answer, cls, second[0], second[1], a)
+
+    if settings is not None and shifts is not None:
+        assignCell(settings, answer, shifts, cls, first[0], first[1])
+        assignCell(settings, answer, shifts, cls, second[0], second[1])
 
 
 def teacherNames(settings: dict) -> list:
@@ -331,11 +518,11 @@ def removeTeacherLesson(answer: dict, teacher: str, cls: str, day: int, lesson: 
     return removed
 
 
-def swapTeacherLessons(answer: dict, classes: list, teacher: str, first: tuple, second: tuple) -> list:
+def swapTeacherLessons(answer: dict, classes: list, teacher: str, first: tuple, second: tuple, settings: dict = None, shifts: dict = None) -> list:
     changed = [cls for cls in classes if teacherLessons(answer, [cls], teacher, first[0], first[1]) or teacherLessons(answer, [cls], teacher, second[0], second[1])]
 
     for cls in changed:
-        swapLessons(answer, cls, first, second)
+        swapLessons(answer, cls, first, second, settings, shifts)
 
     return changed
 
@@ -441,6 +628,26 @@ def conflicts(settings: dict, answer: dict, shifts: dict) -> dict:
         if len({cls for cls, _ in places}) > 1:
             for cls, _ in places:
                 add(cls, day, lesson, ("busy", teacher))
+
+    if roomsEnabled(settings):
+        used = {}
+
+        for cls in classNames(settings):
+            shift = shifts.get(cls, 0)
+
+            for day in range(days):
+                for lesson in range(lessons):
+                    for subject, teachers, rooms in entries(getCell(answer, cls, day, lesson)):
+                        if len(pairRooms(settings, teachers, subject, rooms)) < len(roomTeachers(settings, teachers, subject)):
+                            add(cls, day, lesson, ("noroom", subject))
+
+                        for room in set(rooms):
+                            used.setdefault((shift, day, lesson, room), set()).add((cls, subject))
+
+        for (shift, day, lesson, room), places in used.items():
+            if len(places) > 1:
+                for cls, _ in places:
+                    add(cls, day, lesson, ("room", room))
 
     return result
 

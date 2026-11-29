@@ -47,7 +47,6 @@ DEFAULTS = {
     "teacherFreeTime":            5,
     "teacherSmallDay":            5,
     "groupBonus":                 10,
-    "lessonShiftCrossing":        250,
     "profileGaps":                200,
     "classroomPriority":          50,
     "teacherLessonLimit":         25,
@@ -73,7 +72,6 @@ CRITERIA = {
     ("teacher", "gapSum"):                      1.0,
     ("teacher", "teacherSmallDay"):             0.5,
     ("teacher", "teacherLessonLimit"):          2.0,
-    ("teacher", "lessonShiftCrossing"):         3.0,
     ("teacher", "classroomPriority"):           0.5,
 }
 
@@ -88,7 +86,6 @@ AGG = {
     ("teacher", "teacherFreeTimeGapSq"):       {"mean": 0.2,  "p90": 0.40, "max": 0.20, "p95": 0.2},
     ("teacher", "teacherSmallDay"):            {"mean": 0.3,  "p90": 0.40, "max": 0.30},
     ("teacher", "teacherLessonLimit"):         {"max":  0.6,  "nz":  0.40},
-    ("teacher", "lessonShiftCrossing"):        {"max":  0.6,  "nz":  0.40},
     ("teacher", "classroomPriority"):          {"mean": 0.5,  "p90": 0.30, "max": 0.20},
 }
 
@@ -205,6 +202,6 @@ def reconstruct(metrics, weights, fair):
         g = weights["teacherFreeTime"] * metrics["teacher"]["teacherFreeTimeGapSq"][i]
 
         total += g + g * g / fair
-        total += weights["teacherSmallDay"] * metrics["teacher"]["teacherSmallDay"][i] + weights["teacherLessonLimit"]  * metrics["teacher"]["teacherLessonLimit"][i] + weights["lessonShiftCrossing"] * metrics["teacher"]["lessonShiftCrossing"][i] + weights["classroomPriority"] * metrics["teacher"]["classroomPriority"][i]
+        total += weights["teacherSmallDay"] * metrics["teacher"]["teacherSmallDay"][i] + weights["teacherLessonLimit"]  * metrics["teacher"]["teacherLessonLimit"][i] + weights["classroomPriority"] * metrics["teacher"]["classroomPriority"][i]
 
     return total

@@ -815,9 +815,51 @@ inline bool classDayHasDuplicates(int cls, int slot) {
     return bad;
 }
 
-inline bool canPlaceLesson(int cls, int slot, int subjectID, int excludeSlot = -1) {
+// Hard shift-crossing rule: the last SHIFT_CROSSING lessons of a shift take place at the same
+// time as the first SHIFT_CROSSING lessons of the next shift, so a teacher (or his reserve)
+// that is already busy in the matching slot of a neighbouring shift can not take this slot.
+inline bool teacherShiftConflict(int teacherID, int slot) {
+    if (SHIFT_CROSSING <= 0 || NUMBER_OF_SHIFTS <= 1) {
+        return false;
+    }
+
+    const int week = JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY;
+    const int gap = MAX_LESSON_IN_DAY - SHIFT_CROSSING;
+
+    const int shift = slot / week;
+    const int inWeek = slot % week;
+    const int lesson = inWeek % MAX_LESSON_IN_DAY;
+
+    const vector<vector<edge>>& row = graph[teacherID];
+
+    if (shift < NUMBER_OF_SHIFTS - 1 && lesson >= gap) {
+        int other = (shift + 1) * week + inWeek - gap;
+
+        if (!row[other].empty() || teacherReserve[teacherID][other]) {
+            return true;
+        }
+    }
+
+    if (shift > 0 && lesson < SHIFT_CROSSING) {
+        int other = (shift - 1) * week + inWeek + gap;
+
+        if (!row[other].empty() || teacherReserve[teacherID][other]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+inline bool canPlaceLesson(int cls, int slot, int subjectID, const vector<int>& teachers, int excludeSlot = -1) {
     if (slotBlocked(cls, slot)) {
         return false;
+    }
+
+    for (int teacherID : teachers) {
+        if (teacherShiftConflict(teacherID, slot)) {
+            return false;
+        }
     }
 
     if (classDayConflict(cls, subjectID, slot, excludeSlot)) {
@@ -1095,7 +1137,6 @@ struct Weights {
     inline static float teacherFreeTime = 50;
     inline static float teacherSmallDay = 25;
     inline static float groupBonus = 10;
-    inline static float lessonShiftCrossing = 250;
     inline static float profileGaps = 200;
     inline static float classroomPriority = 50;
     inline static float teacherLessonLimit = 25;
@@ -1108,7 +1149,6 @@ struct Weights {
         teacherFreeTime = data.value("teacherFreeTime", teacherFreeTime);
         teacherSmallDay = data.value("teacherSmallDay", teacherSmallDay);
         groupBonus = data.value("groupBonus", groupBonus);
-        lessonShiftCrossing = data.value("lessonShiftCrossing", lessonShiftCrossing);
         profileGaps = data.value("profileGaps", profileGaps);
         classroomPriority = data.value("classroomPriority", classroomPriority);
         teacherLessonLimit = data.value("teacherLessonLimit", teacherLessonLimit);
@@ -1391,27 +1431,6 @@ public:
 
         lastTeacherGapCost = value;
 
-        if (SHIFT_CROSSING > 0) {
-            for (int shift = 0; shift < NUMBER_OF_SHIFTS - 1; shift++) {
-                for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
-                    int base = shift * JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY + day * MAX_LESSON_IN_DAY;
-                    int next = (shift + 1) * JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY + day * MAX_LESSON_IN_DAY;
-
-                    for (int step = 0; step < SHIFT_CROSSING; step++) {
-                        int left = base + MAX_LESSON_IN_DAY - SHIFT_CROSSING + step;
-                        int right = next + step;
-
-                        bool leftBusy = !row[left].empty() || teacherReserve[teacherID][left];
-                        bool rightBusy = !row[right].empty() || teacherReserve[teacherID][right];
-
-                        if (leftBusy && rightBusy) {
-                            value += Weights::lessonShiftCrossing;
-                        }
-                    }
-                }
-            }
-        }
-
         for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
             value += Weights::teacherLessonLimit * max(0, bufferTeacherLengths[day] - TEACHER_MAX_LESSONS);
 
@@ -1474,10 +1493,10 @@ vector<float> getClassPoint() {
 
 float TEACHER_FAIR = 100;
 
-const int PRINT_ARGUMENTS_COUNT = 11;
+const int PRINT_ARGUMENTS_COUNT = 10;
 
 vector<float> getTeacherPoint(int teacherID) {
-    vector<float> answer(5, 0);
+    vector<float> answer(4, 0);
 
     for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
         int gap = teacherDayGap(teacherID, day);
@@ -1491,33 +1510,10 @@ vector<float> getTeacherPoint(int teacherID) {
             answer[1] += Weights::teacherSmallDay * static_cast<float>(difference * difference);
         }
 
-        answer[3] += Weights::teacherLessonLimit * max(0, load - TEACHER_MAX_LESSONS);
+        answer[2] += Weights::teacherLessonLimit * max(0, load - TEACHER_MAX_LESSONS);
     }
 
-    if (SHIFT_CROSSING > 0) {
-        const vector<vector<edge>>& row = graph[teacherID];
-
-        for (int shift = 0; shift < NUMBER_OF_SHIFTS - 1; shift++) {
-            for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
-                int base = shift * JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY + day * MAX_LESSON_IN_DAY;
-                int next = (shift + 1) * JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY + day * MAX_LESSON_IN_DAY;
-
-                for (int step = 0; step < SHIFT_CROSSING; step++) {
-                    int left = base + MAX_LESSON_IN_DAY - SHIFT_CROSSING + step;
-                    int right = next + step;
-
-                    bool leftBusy = !row[left].empty() || teacherReserve[teacherID][left];
-                    bool rightBusy = !row[right].empty() || teacherReserve[teacherID][right];
-
-                    if (leftBusy && rightBusy) {
-                        answer[2] += Weights::lessonShiftCrossing;
-                    }
-                }
-            }
-        }
-    }
-
-    answer[4] = Functions::classroomPriority(teacherID);
+    answer[3] = Functions::classroomPriority(teacherID);
 
     return answer;
 }
@@ -1527,12 +1523,12 @@ vector<float> getPrintPoint() {
 
     vector<float> classPoint = getClassPoint();
 
-    vector<float> teacherPoint(5, 0);
+    vector<float> teacherPoint(4, 0);
 
     for (int teacherID = 1; teacherID <= (int) data.teachers.size(); teacherID++) {
         vector<float> temp = getTeacherPoint(teacherID);
 
-        for (int index = 0; index < 5; index++) {
+        for (int index = 0; index < 4; index++) {
             teacherPoint[index] += temp[index];
         }
     }
@@ -1546,10 +1542,9 @@ vector<float> getPrintPoint() {
     answer[4]  = teacherPoint[0];  // teacherFreeTime
     answer[5]  = teacherPoint[1];  // teacherSmallDay
     answer[6]  = classPoint[4];    // groupBonus
-    answer[7]  = teacherPoint[2];  // lessonShiftCrossing
-    answer[8]  = classPoint[5];    // profileGaps
-    answer[9]  = teacherPoint[4];  // classroomPriority
-    answer[10] = teacherPoint[3];  // teacherLessonLimit
+    answer[7]  = classPoint[5];    // profileGaps
+    answer[8]  = teacherPoint[3];  // classroomPriority
+    answer[9]  = teacherPoint[2];  // teacherLessonLimit
 
     return answer;
 }
@@ -1817,7 +1812,7 @@ namespace kempe {
             }
 
             for (int id : chainUnit.ids) {
-                if (!teacherIsAllowed[id][oppositeSlot]) {
+                if (!teacherIsAllowed[id][oppositeSlot] || teacherShiftConflict(id, oppositeSlot)) {
                     return false;
                 }
 
@@ -2136,7 +2131,7 @@ namespace move {
         }
 
         for (auto& connection : groupA) {
-            if (!teacherIsAllowed[connection.id][slotB]) {
+            if (!teacherIsAllowed[connection.id][slotB] || teacherShiftConflict(connection.id, slotB)) {
                 return;
             }
 
@@ -2157,7 +2152,7 @@ namespace move {
         }
 
         for (auto& connection : groupB) {
-            if (!teacherIsAllowed[connection.id][slotA]) {
+            if (!teacherIsAllowed[connection.id][slotA] || teacherShiftConflict(connection.id, slotA)) {
                 return;
             }
 
@@ -2308,7 +2303,7 @@ namespace move {
         }
 
         for (int teacherID : teachers1) {
-            if (!teacherIsAllowed[teacherID][color2]) {
+            if (!teacherIsAllowed[teacherID][color2] || teacherShiftConflict(teacherID, color2)) {
                 return;
             }
 
@@ -2318,7 +2313,7 @@ namespace move {
         }
 
         for (int teacherID : teachers2) {
-            if (!teacherIsAllowed[teacherID][color1]) {
+            if (!teacherIsAllowed[teacherID][color1] || teacherShiftConflict(teacherID, color1)) {
                 return;
             }
 
@@ -2442,7 +2437,7 @@ namespace move {
                 continue;
             }
 
-            if (!canPlaceLesson(cls, slot, subjectID, slotA)) {
+            if (!canPlaceLesson(cls, slot, subjectID, involved, slotA)) {
                 continue;
             }
 
@@ -2884,7 +2879,6 @@ namespace metrics {
             {"teacherFreeTime", 1},
             {"teacherSmallDay", 1},
             {"groupBonus", 1},
-            {"lessonShiftCrossing", 1},
             {"profileGaps", 1},
             {"classroomPriority", 1},
             {"teacherLessonLimit", 1}
@@ -2918,11 +2912,10 @@ namespace metrics {
         vector<double> teacherFreeTimeGapSq;
         vector<double> teacherSmallDay;
         vector<double> teacherLessonLimit;
-        vector<double> lessonShiftCrossing;
         vector<double> classroomPriority;
 
         for (int teacher = 1; teacher <= data.teachers.size(); teacher++) {
-            double sumGap = 0, gapSq = 0, smallDaySq = 0, overLimit = 0, cross = 0, rankSum = 0;
+            double sumGap = 0, gapSq = 0, smallDaySq = 0, overLimit = 0, rankSum = 0;
 
             for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
                 int gap  = teacherDayGap(teacher, day);
@@ -2940,27 +2933,6 @@ namespace metrics {
                 }
             }
 
-            if (SHIFT_CROSSING > 0) {
-                const vector<vector<edge>>& row = graph[teacher];
-
-                for (int shift = 0; shift < NUMBER_OF_SHIFTS - 1; shift++) {
-                    for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
-                        int base = shift * JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY + day * MAX_LESSON_IN_DAY;
-                        int next = (shift + 1) * JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY + day * MAX_LESSON_IN_DAY;
-
-                        for (int step = 0; step < SHIFT_CROSSING; step++) {
-                            int left  = base + MAX_LESSON_IN_DAY - SHIFT_CROSSING + step;
-                            int right = next + step;
-
-                            bool lb = !row[left].empty()  || teacherReserve[teacher][left];
-                            bool rb = !row[right].empty() || teacherReserve[teacher][right];
-
-                            if (lb && rb) cross += 1;
-                        }
-                    }
-                }
-            }
-
             for (int slot = 0; slot < SLOTS; slot++) {
                 if (teacherRoom[teacher][slot] > 0) {
                     rankSum += teacherRoomRank[teacher][slot];
@@ -2971,7 +2943,6 @@ namespace metrics {
             teacherFreeTimeGapSq.push_back(gapSq);
             teacherSmallDay.push_back(smallDaySq);
             teacherLessonLimit.push_back(overLimit);
-            lessonShiftCrossing.push_back(cross);
             classroomPriority.push_back(rankSum);
         }
 
@@ -2992,7 +2963,6 @@ namespace metrics {
                 {"teacherFreeTimeGapSq", teacherFreeTimeGapSq},
                 {"teacherSmallDay", teacherSmallDay},
                 {"teacherLessonLimit", teacherLessonLimit},
-                {"lessonShiftCrossing", lessonShiftCrossing},
                 {"classroomPriority", classroomPriority}
             }}
         };
@@ -3045,7 +3015,7 @@ int main(int argc, char** argv) {
         ifstream file(weights);
 
         if (file.is_open()) {
-            Weights::init(json::parse(file));
+            Weights::init(json::parse(file)["weights"]);
 
         } else {
             throw runtime_error("Can not open weights");
@@ -3169,8 +3139,8 @@ int main(int argc, char** argv) {
 
         Lesson item = pending[index];
 
-        if (!canPlaceLesson(constant.cls, constant.slot, constant.subjectID)) {
-            cout << "[WARNING] constant " << name << " / " << subject << " skipped, slot conflicts with another constant or with the subject crossing rules" << "\n";
+        if (!canPlaceLesson(constant.cls, constant.slot, constant.subjectID, item.ids)) {
+            cout << "[WARNING] constant " << name << " / " << subject << " skipped, slot conflicts with another constant, with the subject crossing rules or with the teacher shift crossing" << "\n";
 
             continue;
         }
@@ -3222,7 +3192,7 @@ int main(int argc, char** argv) {
             vector<int> candidates;
 
             for (int slot = item.base; slot < item.base + JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY; slot++) {
-                if (!canPlaceLesson(item.cls, slot, item.subjectID)) {
+                if (!canPlaceLesson(item.cls, slot, item.subjectID, item.ids)) {
                     continue;
                 }
 
@@ -3294,36 +3264,44 @@ int main(int argc, char** argv) {
         total += Functions::classroomPriority(teacherID);
     }
 
+    auto state = [&](int step) {
+        ostringstream stream;
+
+        stream << "[PRINT]" << " ";
+        stream << step << " " << temperature << " " << total;
+
+        string prefix = stream.str();
+
+        cout << prefix;
+
+        int len = prefix.size();
+
+        if (len < 40) {
+            cout << string(40 - len, ' ');
+        }
+
+        cout << "| ";
+
+        ostringstream points;
+
+        points << std::fixed << std::setprecision(0);
+
+        for (float point : getPrintPoint()) {
+            points << point << " ";
+        }
+
+        cout << points.str() << endl;
+    };
+
     for (int iteration = 0; iteration < iterations; iteration++) {
         temperature *= cooling;
 
         if ((iteration + 1) % print == 0) {
-            ostringstream stream;
-
-            stream << "[PRINT]" << " ";
-            stream << iteration + 1 << " " << temperature << " " << total;
-
-            string prefix = stream.str();
-
-            cout << prefix;
-
-            int len = prefix.size();
-
-            if (len < 40) {
-                cout << string(40 - len, ' ');
+            if (iteration + 1 == print){
+                state(0);
             }
 
-            cout << "| ";
-
-            ostringstream points;
-
-            points << std::fixed << std::setprecision(0);
-
-            for (float point : getPrintPoint()) {
-                points << point << " ";
-            }
-
-            cout << points.str() << "\n";
+            state(iteration + 1);
         }
 
         int type;

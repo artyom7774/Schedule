@@ -287,9 +287,15 @@ def resize(window) -> None:
     if tab and isinstance(tab, TabRun):
         try:
             tab.settingsRama.setGeometry(0, -1, x(33), y(100))
-            tab.stdTextEdit.setGeometry(x(33), 0, x(100 - 33), y(100) - 30)
-            tab.runPushButton.setGeometry(x(33) + 2, y(100) - 30 + 1, x(15) - 4, 28)
-            tab.warningsPushButton.setGeometry(x(33) + x(15), y(100) - 30 + 1, x(15) - 4, 28)
+            chartHeight = (y(100) - 30) * 45 // 100
+
+            border = tab.chartFrame.frameWidth()
+
+            tab.chartFrame.setGeometry(x(33), 1, x(100 - 33), chartHeight - 2)
+            tab.chart.setGeometry(border + 2, border + 2, x(100 - 33) - border * 2 - 4, chartHeight - border * 2 - 4)
+            tab.stdTextEdit.setGeometry(x(33) - 1, chartHeight, x(100 - 33) + 2, y(100) - 30 - chartHeight)
+            tab.runPushButton.setGeometry(x(33), y(100) - 30 + 1, x(15) - 4, 28)
+            tab.warningsPushButton.setGeometry(x(33) + x(15) - 2, y(100) - 30 + 1, x(15) - 4, 28)
             tab.timeLabel.setGeometry(x(63) - 4, y(100) - 30, x(50), 30)
 
         except AttributeError:

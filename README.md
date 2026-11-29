@@ -93,7 +93,6 @@ Every candidate timetable gets a score: a sum of penalties, each multiplied by a
 | Gaps in lessons | Windows in a class's day |
 | Difficulty distribution | All the hard subjects stacked on one day |
 | Teacher free time | A teacher sitting around between two lessons |
-| Shift overlaps | Lessons of different shifts colliding |
 | Gaps in groups | One group idle while it still has lessons later |
 | Group bonus (a reward) | Lessons where several groups run at the same time |
 

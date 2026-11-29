@@ -49,6 +49,9 @@
 - сделать что бы в меню обработки была поддержка кабинетов если они включены
 
 - fixed bug with set number of shifts in settings menu
+- remove lessonShiftCrossing parameter (now this is hard limitation)
+- function for adding classrooms in edit menu
+- graph for soft parameters in run menu
 - update AI responce
-- update edit menu
-
+- update run and edit menu
+- fixed bug with weights settings

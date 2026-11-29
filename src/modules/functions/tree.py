@@ -81,6 +81,10 @@ def initProject(window, project):
             if key not in weights[name]:
                 weights[name][key] = value
 
+        if name == "weights":
+            for key in [key for key in weights[name] if key not in group]:
+                del weights[name][key]
+
     with open(f"{path}/weights.json", "w", encoding="utf-8") as file:
         json.dump(weights, file, indent=4)
 

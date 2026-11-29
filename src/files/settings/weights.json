@@ -7,7 +7,6 @@
         "teacherFreeTime": 50,
         "teacherSmallDay": 25,
         "groupBonus": 10,
-        "lessonShiftCrossing": 250,
         "profileGaps": 200,
         "classroomPriority": 50,
         "teacherLessonLimit": 25
