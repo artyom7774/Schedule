@@ -5,7 +5,7 @@
         "lessonsEmptySlots": 250,
         "daysByHard": 5,
         "teacherFreeTime": 50,
-        "teacherSmallDay": 25,
+        "teacherSmallDay": 10,
         "groupBonus": 10,
         "profileGaps": 200,
         "classroomPriority": 50,
