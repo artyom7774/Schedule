@@ -2912,7 +2912,7 @@ namespace metrics {
         vector<double> classroomPriority;
 
         for (int teacher = 1; teacher <= data.teachers.size(); teacher++) {
-            double sumGap = 0, gapSq = 0, smallDaySq = 0, overLimit = 0, rankSum = 0;
+            double sumGap = 0, gapSq = 0, smallDaySq = 0, over = 0, rankSum = 0;
 
             for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
                 int gap  = teacherDayGap(teacher, day);
@@ -2921,7 +2921,7 @@ namespace metrics {
                 sumGap += gap;
                 gapSq += gap * gap;
 
-                overLimit += max(0, lessons - TEACHER_MAX_LESSONS);
+                over += max(0, lessons - TEACHER_MAX_LESSONS);
 
                 if (lessons > 0) {
                     int diff = max(0, TEACHER_SMALL_DAY - lessons);
@@ -2939,7 +2939,7 @@ namespace metrics {
             gapSum.push_back(sumGap);
             teacherFreeTimeGapSq.push_back(gapSq);
             teacherSmallDay.push_back(smallDaySq);
-            teacherLessonLimit.push_back(overLimit);
+            teacherLessonLimit.push_back(over);
             classroomPriority.push_back(rankSum);
         }
 
