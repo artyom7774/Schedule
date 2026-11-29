@@ -815,9 +815,6 @@ inline bool classDayHasDuplicates(int cls, int slot) {
     return bad;
 }
 
-// Hard shift-crossing rule: the last SHIFT_CROSSING lessons of a shift take place at the same
-// time as the first SHIFT_CROSSING lessons of the next shift, so a teacher (or his reserve)
-// that is already busy in the matching slot of a neighbouring shift can not take this slot.
 inline bool teacherShiftConflict(int teacherID, int slot) {
     if (SHIFT_CROSSING <= 0 || NUMBER_OF_SHIFTS <= 1) {
         return false;
@@ -1424,7 +1421,7 @@ public:
         for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
             int gap = teacherDayGap(teacherID, day);
 
-            bufferTeacherLengths[day] = teacherDayLoad(teacherID, day);
+            bufferTeacherLengths[day] = teacherDayLessons(row, day);
 
             value += Weights::teacherFreeTime * static_cast<float>(gap * gap);
         }
@@ -1500,17 +1497,17 @@ vector<float> getTeacherPoint(int teacherID) {
 
     for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
         int gap = teacherDayGap(teacherID, day);
-        int load = teacherDayLoad(teacherID, day);
+        int lessons = teacherDayLessons(graph[teacherID], day);
 
         answer[0] += Weights::teacherFreeTime * static_cast<float>(gap * gap);
 
-        if (load > 0) {
-            int difference = max(0, TEACHER_SMALL_DAY - load);
+        if (lessons > 0) {
+            int difference = max(0, TEACHER_SMALL_DAY - lessons);
 
             answer[1] += Weights::teacherSmallDay * static_cast<float>(difference * difference);
         }
 
-        answer[2] += Weights::teacherLessonLimit * max(0, load - TEACHER_MAX_LESSONS);
+        answer[2] += Weights::teacherLessonLimit * max(0, lessons - TEACHER_MAX_LESSONS);
     }
 
     answer[3] = Functions::classroomPriority(teacherID);
@@ -1535,16 +1532,16 @@ vector<float> getPrintPoint() {
 
     vector<float> answer(PRINT_ARGUMENTS_COUNT, 0);
 
-    answer[0]  = classPoint[0];    // equalLessons
-    answer[1]  = classPoint[1];    // notEqualsLessonsCountOnDay
-    answer[2]  = classPoint[2];    // lessonsEmptySlots
-    answer[3]  = classPoint[3];    // daysByHard
-    answer[4]  = teacherPoint[0];  // teacherFreeTime
-    answer[5]  = teacherPoint[1];  // teacherSmallDay
-    answer[6]  = classPoint[4];    // groupBonus
-    answer[7]  = classPoint[5];    // profileGaps
-    answer[8]  = teacherPoint[3];  // classroomPriority
-    answer[9]  = teacherPoint[2];  // teacherLessonLimit
+    answer[0]  = classPoint[0];
+    answer[1]  = classPoint[1];
+    answer[2]  = classPoint[2];
+    answer[3]  = classPoint[3];
+    answer[4]  = teacherPoint[0];
+    answer[5]  = teacherPoint[1];
+    answer[6]  = classPoint[4];
+    answer[7]  = classPoint[5];
+    answer[8]  = teacherPoint[3];
+    answer[9]  = teacherPoint[2];
 
     return answer;
 }
@@ -1883,7 +1880,7 @@ namespace kempe {
                 continue;
             }
 
-            if (teacherDayLoad(teacherID, day) < TEACHER_SMALL_DAY || teacherDayGap(teacherID, day) > 0) {
+            if (dailyLessons[day] < TEACHER_SMALL_DAY || teacherDayGap(teacherID, day) > 0) {
                 smallDays.push_back(day);
             }
         }
@@ -2919,15 +2916,15 @@ namespace metrics {
 
             for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
                 int gap  = teacherDayGap(teacher, day);
-                int load = teacherDayLoad(teacher, day);
+                int lessons = teacherDayLessons(graph[teacher], day);
 
                 sumGap += gap;
                 gapSq += gap * gap;
 
-                overLimit += max(0, load - TEACHER_MAX_LESSONS);
+                overLimit += max(0, lessons - TEACHER_MAX_LESSONS);
 
-                if (load > 0) {
-                    int diff = max(0, TEACHER_SMALL_DAY - load);
+                if (lessons > 0) {
+                    int diff = max(0, TEACHER_SMALL_DAY - lessons);
 
                     smallDaySq += diff * diff;
                 }
