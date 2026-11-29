@@ -37,10 +37,27 @@ string output = "null";
 static unsigned long long SEED = 0;
 
 int randint(int min, int max) {
-    static __gnu_cxx::sfmt19937 rng(SEED ? (unsigned) SEED : (std::random_device{}() ^ static_cast<unsigned>(std::chrono::high_resolution_clock::now().time_since_epoch().count())));
+    static uint64_t state = 0;
 
-    std::uniform_int_distribution<int> dist(min, max);
-    return dist(rng);
+    if (__builtin_expect(state == 0, 0)) {
+        uint64_t seed = SEED ? static_cast<uint64_t>(SEED) : (static_cast<uint64_t>(std::random_device{}()) << 32) ^ static_cast<uint64_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+
+        uint64_t z = seed + 0x9E3779B97F4A7C15ULL;
+
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+
+        state = (z ^ (z >> 31)) | 1ULL;
+    }
+
+    state += 0xA0761D6478BD642FULL;
+
+    __uint128_t m = static_cast<__uint128_t>(state) * (state ^ 0xE7037ED1A0B428DBULL);
+
+    uint64_t range = static_cast<uint64_t>(static_cast<uint32_t>(max) - static_cast<uint32_t>(min)) + 1;
+    uint64_t rnd = static_cast<uint64_t>(m >> 64) ^ static_cast<uint64_t>(m);
+
+    return min + static_cast<int>(((rnd >> 32) * range) >> 32);
 }
 
 map<int, string> teacherNameByID;
@@ -1697,7 +1714,7 @@ inline bool accept(float delta, float temperature) {
         return false;
     }
 
-    return static_cast<float>(randint(1, 10000000)) / 1e7 < exp(-ratio);
+    return static_cast<float>(randint(1, 10000000)) / 1e7 < expf(-ratio);
 }
 
 float teacherGaps(int teacherID) {
