@@ -31,33 +31,21 @@ int SUBJECT_MULTI_DAY_THRESHOLD = 4;
 
 vector<string> CLASSES_LETTERS = {"-", "А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "К", "Л", "М", "Н", "О", "П", "Р", "С", "Т", "У", "Ф", "Х", "Ц", "Ч", "Ш", "Щ", "Э", "Ю", "Я"};
 
+int iterations = 5e7;
+int iteration = 0;
+
+double cooling = 0.9999999;
+
 string input = "settings.json";
 string output = "null";
 
 static unsigned long long SEED = 0;
 
 int randint(int min, int max) {
-    static uint64_t state = 0;
+    static __gnu_cxx::sfmt19937 rng(SEED ? (unsigned) SEED : (std::random_device{}() ^ static_cast<unsigned>(std::chrono::high_resolution_clock::now().time_since_epoch().count())));
 
-    if (__builtin_expect(state == 0, 0)) {
-        uint64_t seed = SEED ? static_cast<uint64_t>(SEED) : (static_cast<uint64_t>(std::random_device{}()) << 32) ^ static_cast<uint64_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
-
-        uint64_t z = seed + 0x9E3779B97F4A7C15ULL;
-
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-
-        state = (z ^ (z >> 31)) | 1ULL;
-    }
-
-    state += 0xA0761D6478BD642FULL;
-
-    __uint128_t m = static_cast<__uint128_t>(state) * (state ^ 0xE7037ED1A0B428DBULL);
-
-    uint64_t range = static_cast<uint64_t>(static_cast<uint32_t>(max) - static_cast<uint32_t>(min)) + 1;
-    uint64_t rnd = static_cast<uint64_t>(m >> 64) ^ static_cast<uint64_t>(m);
-
-    return min + static_cast<int>(((rnd >> 32) * range) >> 32);
+    std::uniform_int_distribution<int> dist(min, max);
+    return dist(rng);
 }
 
 map<int, string> teacherNameByID;
@@ -1256,7 +1244,7 @@ public:
 
         vector<int> lengths(JOB_WEEK_LENGTH, 0);
 
-        float sum = 0;
+        float sum = 1;
 
         for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
             int base = offset + day * MAX_LESSON_IN_DAY;
@@ -1269,10 +1257,10 @@ public:
             }
 
             lengths[day] = last;
-            sum += last;
+            sum *= last;
         }
 
-        float avr = sum / JOB_WEEK_LENGTH;
+        float avr = pow(sum, static_cast<float>(1) / JOB_WEEK_LENGTH);
 
         float value = 0;
 
@@ -2973,10 +2961,7 @@ int main(int argc, char** argv) {
 
     CLI::App app;
 
-    int iterations = 5e7;
     app.add_option("--iterations", iterations);
-
-    double cooling = 0.9999999;
     app.add_option("--cooling", cooling);
 
     string weights = "null";
@@ -3290,7 +3275,7 @@ int main(int argc, char** argv) {
         cout << points.str() << endl;
     };
 
-    for (int iteration = 0; iteration < iterations; iteration++) {
+    for (iteration = 0; iteration < iterations; iteration++) {
         temperature *= cooling;
 
         if ((iteration + 1) % print == 0) {
