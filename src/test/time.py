@@ -12,7 +12,6 @@ for _ in range(count):
         "--input",      r"C:\Users\Артём\AppData\Roaming/Schedule-Maker-1/projects/r2/settings.json",
         "--output",     r"C:\Users\Артём\AppData\Roaming/Schedule-Maker-1/projects/r2/answer.json",
         "--iterations", r"1000000",
-        "--cooling",    r"0.9999999",
         "--warnings",   r"0"
 
     ], capture_output=True)

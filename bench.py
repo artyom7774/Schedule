@@ -21,9 +21,8 @@ import re
 from src.modules.translate import translate, language
 
 T_START = 100.0
-DEFAULT_COOLING = 0.9999999
 DEFAULT_ITERS = 100_000_000
-DEFAULT_T_END = T_START * DEFAULT_COOLING ** DEFAULT_ITERS
+DEFAULT_T_END = 0.00454
 DEFAULT_KEMPE = 20
 LANGS = ["ru", "en", "by"]
 
@@ -81,10 +80,6 @@ class Cfg:
         self.tEnd = tEnd
         self.tag = tag
         self.printEvery = printEvery
-
-    @property
-    def cooling(self):
-        return (self.tEnd / T_START) ** (1.0 / self.iters)
 
     @property
     def key(self):
@@ -187,7 +182,8 @@ def runOne(cfg, solver, inp, weights, root, logs, force):
         str(solver),
         "--input", str(inp),
         "--iterations", str(cfg.iters),
-        "--cooling", f"{cfg.cooling:.15f}",
+        "--start", str(T_START),
+        "--end", str(cfg.tEnd),
         "--seed", str(cfg.seed),
         "--kempe-chance", str(cfg.kempe),
         "--print", str(cfg.printEvery),
@@ -617,7 +613,7 @@ def main():
     parser.add_argument("--exp", nargs="+", default=["baseline"], choices=["baseline", "kempe", "iters", "all"])
     parser.add_argument("--seeds", type=int, default=5, help="runs per configuration (seeds 1..N)")
     parser.add_argument("--iterations", type=int, default=DEFAULT_ITERS, help="iterations in the baseline run (solver default is 50M)")
-    parser.add_argument("--t-end", dest="tEnd", type=float, default=DEFAULT_T_END, help=f"final temperature; cooling is derived automatically (default {DEFAULT_T_END:.3f})")
+    parser.add_argument("--t-end", dest="tEnd", type=float, default=DEFAULT_T_END, help=f"final temperature (default {DEFAULT_T_END:.3f})")
     parser.add_argument("--print-every", dest="printEvery", type=int, default=100_000, help="how often the solver prints a [PRINT] line, default 100000 iterations")
     parser.add_argument("--kempe", type=int, default=DEFAULT_KEMPE, help="--kempe-chance for the baseline run")
     parser.add_argument("--kempe-values", dest="kempeValues", type=int, nargs="+", default=[0, 10, 20, 40])

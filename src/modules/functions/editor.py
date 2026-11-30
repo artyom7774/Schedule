@@ -721,9 +721,3 @@ def saveParameter(path: str, name: str, value) -> None:
     with open(path, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=4, ensure_ascii=False)
 
-
-def localCooling(parameters: dict, iterations: int) -> float:
-    full = max(int(parameters.get("iterations", 100000000)), 1)
-    cooling = float(parameters.get("cooling", 0.9999999))
-
-    return min(cooling ** (full / max(iterations, 1)), 0.9999999)

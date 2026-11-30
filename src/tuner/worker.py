@@ -13,7 +13,7 @@ import os
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
-from variables import DEFAULTS, TUNABLE, compute, SOLVER
+from variables import DEFAULTS, TUNABLE, T_START, T_END, SOLVER
 
 INPUT   = pathlib.Path("tuner/bench")
 OUTPUT  = pathlib.Path("tuner/pool")
@@ -36,7 +36,8 @@ def run(task):
         "seed": task["seed"],
         "iterations": task["iterations"],
         "fair": task["fair"],
-        "cooling": task["cooling"],
+        "start": T_START,
+        "end": T_END,
     }, indent=4), encoding="utf-8")
 
     cmd = [
@@ -45,7 +46,8 @@ def run(task):
         "--weights", str(weights_path),
         "--seed", str(task["seed"]),
         "--iterations", str(task["iterations"]),
-        "--cooling", repr(task["cooling"]),
+        "--start", repr(T_START),
+        "--end", repr(T_END),
         "--fair", repr(task["fair"]),
         "--metrics", str(metrics_path),
     ]
@@ -115,7 +117,6 @@ def build(runs, iterations, seed, shard=0, shards=1):
                 "seed": rng.randint(1, 2**31 - 1),
                 "iterations": iterations,
                 "fair": float(10 ** rng.uniform(1.0, 3.0)),
-                "cooling": compute(iterations),
                 "out": str(OUTPUT / id),
             })
 

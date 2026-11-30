@@ -35,10 +35,6 @@ def solver():
 SOLVER = solver()
 
 
-def compute(iterations):
-    return (T_END / T_START) ** (1.0 / max(iterations, 1))
-
-
 DEFAULTS = {
     "equalLessons":               5,
     "notEqualsLessonsCountOnDay": 25,
@@ -129,10 +125,7 @@ def aggregates(var, agg_names):
     return out
 
 
-def run(settings, weights, seed, iterations, fair=100.0, cooling=None):
-    if cooling is None:
-        cooling = compute(iterations)
-
+def run(settings, weights, seed, iterations, fair=100.0):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
 
@@ -140,7 +133,8 @@ def run(settings, weights, seed, iterations, fair=100.0, cooling=None):
             SOLVER,
             "--seed", str(seed),
             "--iterations", str(iterations),
-            "--cooling", repr(cooling),
+            "--start", repr(T_START),
+            "--end", repr(T_END),
             "--fair", repr(fair),
         ]
 

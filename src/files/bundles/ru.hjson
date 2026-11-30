@@ -183,7 +183,6 @@
 "weights.teacherLessonLimit": "Лимит уроков учителя"
 
 "parameters.iterations": "Итерации"
-"parameters.cooling": "Охлаждение"
 
 "kempe.units": "Количество узлов"
 "kempe.chance": "Шанц использования"

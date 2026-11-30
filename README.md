@@ -65,9 +65,11 @@ The core is **simulated annealing**. In code terms, the loop looks roughly like 
 
 ```python
 schedule = initial_schedule()
-temperature = T_START
 
-while temperature > T_END:
+for i in range(ITERATIONS):
+    # temperature falls geometrically from T_START to T_END
+    temperature = T_START * (T_END / T_START) ** (i / ITERATIONS)
+
     candidate = make_small_change(schedule)      # swap / move a lesson
     delta = score(candidate) - score(schedule)   # lower score = better timetable
 
@@ -75,12 +77,10 @@ while temperature > T_END:
     if delta < 0 or random() < exp(-delta / temperature):
         schedule = candidate
 
-    temperature *= COOLING_RATE
-
 return schedule
 ```
 
-[Replace with a snippet or description of your real implementation. Mention what a "move" is in your graph model, and how you pick the cooling rate.]
+[Replace with a snippet or description of your real implementation. Mention what a "move" is in your graph model, and how you pick T_START and T_END.]
 
 ### What "good" means
 

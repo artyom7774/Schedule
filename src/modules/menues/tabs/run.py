@@ -199,6 +199,9 @@ class TabRun(QWidget):
         self.parameters = self.load("parameters")
         self.kempe = self.load("kempe")
 
+        if self.parameters.pop("cooling", None) is not None:
+            self.save("parameters", self.parameters)
+
         labels = []
 
         for type in ("parameters", "weights", "kempe"):

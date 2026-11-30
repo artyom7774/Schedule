@@ -13,7 +13,7 @@ set "WEIGHTS=C:\Users\Артём\AppData\Roaming\Schedule-Maker-1\projects\r2\we
 set "INPUT=C:\Users\Артём\AppData\Roaming\Schedule-Maker-1\projects\r2\settings.json"
 set "OUTPUT=C:\Users\Артём\AppData\Roaming\Schedule-Maker-1\projects\r2\answer.json"
 
-"%SLEEPY_PATH%" /r "\"%EXE_PATH%\" --weights \"%WEIGHTS%\" --input \"%INPUT%\" --output \"%OUTPUT%\" --iterations 10000000 --cooling 0.9999999 --warnings 0" /o profile.sleepy
+"%SLEEPY_PATH%" /r "\"%EXE_PATH%\" --weights \"%WEIGHTS%\" --input \"%INPUT%\" --output \"%OUTPUT%\" --iterations 10000000 --warnings 0" /o profile.sleepy
 
 if errorlevel 1 (
     echo error
