@@ -1,7 +1,6 @@
 #define NOMINMAX
 
 #include <bits/stdc++.h>
-#include <ext/random>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -34,18 +33,64 @@ vector<string> CLASSES_LETTERS = {"-", "А", "Б", "В", "Г", "Д", "Е", "Ж",
 int iterations = 5e7;
 int iteration = 0;
 
-double cooling = 0.9999999;
-
 string input = "settings.json";
 string output = "null";
 
 static unsigned long long SEED = 0;
 
-int randint(int min, int max) {
-    static __gnu_cxx::sfmt19937 rng(SEED ? (unsigned) SEED : (std::random_device{}() ^ static_cast<unsigned>(std::chrono::high_resolution_clock::now().time_since_epoch().count())));
+static inline uint64_t splitmix64(uint64_t& x) {
+    uint64_t z = (x += 0x9e3779b97f4a7c15ULL);
 
-    std::uniform_int_distribution<int> dist(min, max);
-    return dist(rng);
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+
+    return z ^ (z >> 31);
+}
+
+struct Xoshiro {
+    uint64_t s[4];
+
+    Xoshiro() {
+        uint64_t seed = SEED ? (uint64_t) SEED : (((uint64_t) std::random_device{}() << 32) ^ (uint64_t) std::chrono::high_resolution_clock::now().time_since_epoch().count());
+
+        for (auto& value : s) {
+            value = splitmix64(seed);
+        }
+    }
+
+    static inline uint64_t rotl(uint64_t x, int k) {
+        return (x << k) | (x >> (64 - k));
+    }
+
+    inline uint64_t next() {
+        uint64_t result = rotl(s[1] * 5, 7) * 9;
+        uint64_t t = s[1] << 17;
+
+        s[2] ^= s[0];
+        s[3] ^= s[1];
+        s[1] ^= s[2];
+        s[0] ^= s[3];
+
+        s[2] ^= t;
+
+        s[3] = rotl(s[3], 45);
+
+        return result;
+    }
+};
+
+static inline Xoshiro& rng() {
+    static Xoshiro instance;
+
+    return instance;
+}
+
+inline int randint(int min, int max) {
+    return min + (int) (((uint64_t) (uint32_t) (rng().next() >> 32) * (uint64_t) (max - min + 1)) >> 32);
+}
+
+inline float rand01() {
+    return (rng().next() >> 40) * (1.0f / 16777216.0f);
 }
 
 map<int, string> teacherNameByID;
@@ -1244,7 +1289,7 @@ public:
 
         vector<int> lengths(JOB_WEEK_LENGTH, 0);
 
-        float sum = 1;
+        float avr = 1;
 
         for (int day = 0; day < JOB_WEEK_LENGTH; day++) {
             int base = offset + day * MAX_LESSON_IN_DAY;
@@ -1257,15 +1302,16 @@ public:
             }
 
             lengths[day] = last;
-            sum *= last;
+
+            avr *= last;
         }
 
-        float avr = pow(sum, static_cast<float>(1) / JOB_WEEK_LENGTH);
+        avr = pow(avr, 1 / static_cast<float>(JOB_WEEK_LENGTH));
 
         float value = 0;
 
         for (auto length : lengths) {
-            value += pow(length - avr, 2.0);
+            value += (length - avr) * (length - avr);
         }
 
         return Weights::notEqualsLessonsCountOnDay * value;
@@ -1683,9 +1729,20 @@ double getClassTotal() {
     return answer;
 }
 
+long long calibrate = 0;
+double calibrateSum = 0;
+
+bool calibrating = false;
+
 inline bool accept(float delta, float temperature) {
-    if (delta < 0) {
+    if (delta <= 0) {
         return true;
+    }
+
+    if (calibrating) {
+        calibrateSum += delta;
+
+        calibrate++;
     }
 
     float ratio = delta / temperature;
@@ -1694,7 +1751,7 @@ inline bool accept(float delta, float temperature) {
         return false;
     }
 
-    return static_cast<float>(randint(1, 10000000)) / 1e7 < expf(-ratio);
+    return rand01() < expf(-ratio);
 }
 
 float teacherGaps(int teacherID) {
@@ -1712,6 +1769,8 @@ float teacherGaps(int teacherID) {
 inline float teacherCost(int teacherID) {
     return Functions::teacherFreeTime(teacherID) + lastTeacherGapCost * lastTeacherGapCost / TEACHER_FAIR;
 }
+
+vector<float> classCostCache, teacherCostCache;
 
 namespace kempe {
     struct Unit {
@@ -2183,10 +2242,10 @@ namespace move {
             return;
         }
 
-        float before = getClassTotal(cls);
+        float before = classCostCache[cls];
 
         for (int teacherID : involved) {
-            before += teacherCost(teacherID);
+            before += teacherCostCache[teacherID];
         }
 
         auto swapper = [&]() {
@@ -2209,16 +2268,37 @@ namespace move {
             hard = classDayHasDuplicates(cls, slotA) || classDayHasDuplicates(cls, slotB);
         }
 
-        float after = getClassTotal(cls);
+        if (hard) {
+            swapper();
+
+            return;
+        }
+
+        static vector<float> newTeacherCosts;
+
+        newTeacherCosts.clear();
+
+        float newClassCost = getClassTotal(cls);
+        float after = newClassCost;
 
         for (int teacherID : involved) {
-            after += teacherCost(teacherID);
+            float cost = teacherCost(teacherID);
+
+            newTeacherCosts.push_back(cost);
+
+            after += cost;
         }
 
         float delta = after - before;
 
-        if (!hard && accept(delta, temperature)) {
-            total = total - before + after;
+        if (accept(delta, temperature)) {
+            total += delta;
+
+            classCostCache[cls] = newClassCost;
+
+            for (size_t index = 0; index < involved.size(); index++) {
+                teacherCostCache[involved[index]] = newTeacherCosts[index];
+            }
 
         } else {
             swapper();
@@ -2319,10 +2399,10 @@ namespace move {
             return;
         }
 
-        float before = getClassTotal(cls1) + getClassTotal(cls2);
+        float before = classCostCache[cls1] + classCostCache[cls2];
 
         for (int teacherID : involved) {
-            before += teacherCost(teacherID);
+            before += teacherCostCache[teacherID];
         }
 
         auto swapper = [&]() {
@@ -2347,16 +2427,40 @@ namespace move {
                    classDayHasDuplicates(cls2, color1) || classDayHasDuplicates(cls2, color2);
         }
 
-        float after = getClassTotal(cls1) + getClassTotal(cls2);
+        if (hard) {
+            swapper();
+
+            return;
+        }
+
+        static vector<float> newTeacherCosts;
+
+        newTeacherCosts.clear();
+
+        float newCost1 = getClassTotal(cls1);
+        float newCost2 = getClassTotal(cls2);
+        
+        float after = newCost1 + newCost2;
 
         for (int teacherID : involved) {
-            after += teacherCost(teacherID);
+            float cost = teacherCost(teacherID);
+
+            newTeacherCosts.push_back(cost);
+
+            after += cost;
         }
 
         float delta = after - before;
 
-        if (!hard && accept(delta, temperature)) {
-            total = total - before + after;
+        if (accept(delta, temperature)) {
+            total += delta;
+
+            classCostCache[cls1] = newCost1;
+            classCostCache[cls2] = newCost2;
+
+            for (size_t index = 0; index < involved.size(); index++) {
+                teacherCostCache[involved[index]] = newTeacherCosts[index];
+            }
 
         } else {
             swapper();
@@ -2460,10 +2564,10 @@ namespace move {
             return;
         }
 
-        float before = getClassTotal(cls);
+        float before = classCostCache[cls];
 
         for (int teacherID : involved) {
-            before += teacherCost(teacherID) + Weights::classroomPriority * teacherRoomRank[teacherID][slotA];
+            before += teacherCostCache[teacherID] + Weights::classroomPriority * teacherRoomRank[teacherID][slotA];
         }
 
         moving.clear();
@@ -2543,16 +2647,37 @@ namespace move {
             hard = classDayHasDuplicates(cls, slotA) || classDayHasDuplicates(cls, slotB);
         }
 
-        float after = getClassTotal(cls);
+        if (hard) {
+            revertMove();
+
+            return;
+        }
+
+        static vector<float> newTeacherCosts;
+
+        newTeacherCosts.clear();
+
+        float newClassCost = getClassTotal(cls);
+        float after = newClassCost;
 
         for (int teacherID : involved) {
-            after += teacherCost(teacherID) + Weights::classroomPriority * teacherRoomRank[teacherID][slotB];
+            float cost = teacherCost(teacherID);
+
+            newTeacherCosts.push_back(cost);
+
+            after += cost + Weights::classroomPriority * teacherRoomRank[teacherID][slotB];
         }
 
         float delta = after - before;
 
-        if (!hard && accept(delta, temperature)) {
-            total = total - before + after;
+        if (accept(delta, temperature)) {
+            total += delta;
+
+            classCostCache[cls] = newClassCost;
+
+            for (size_t index = 0; index < involved.size(); index++) {
+                teacherCostCache[involved[index]] = newTeacherCosts[index];
+            }
 
         } else {
             revertMove();
@@ -2616,6 +2741,7 @@ namespace move {
 
         static vector<int> chainTeachers, chainClasses;
         static vector<kempe::Unit> chain;
+        static vector<float> newClassCosts, newTeacherCosts;
 
         int shift = randint(0, NUMBER_OF_SHIFTS - 1);
 
@@ -2683,11 +2809,11 @@ namespace move {
         float before = 0;
 
         for (int cls : chainClasses) {
-            before += getClassTotal(cls);
+            before += classCostCache[cls];
         }
 
         for (int teacherID : chainTeachers) {
-            before += teacherCost(teacherID);
+            before += teacherCostCache[teacherID];
         }
 
         auto flip = [&](bool back) {
@@ -2740,20 +2866,39 @@ namespace move {
             }
         }
 
+        newClassCosts.clear();
+        newTeacherCosts.clear();
+
         float after = 0;
 
         for (int cls : chainClasses) {
-            after += getClassTotal(cls);
+            float cost = getClassTotal(cls);
+
+            newClassCosts.push_back(cost);
+
+            after += cost;
         }
 
         for (int teacherID : chainTeachers) {
-            after += teacherCost(teacherID);
+            float cost = teacherCost(teacherID);
+
+            newTeacherCosts.push_back(cost);
+
+            after += cost;
         }
 
         float delta = after - before;
 
         if (accept(delta, temperature)) {
-            total = total - before + after;
+            total += delta;
+
+            for (size_t index = 0; index < chainClasses.size(); index++) {
+                classCostCache[chainClasses[index]] = newClassCosts[index];
+            }
+
+            for (size_t index = 0; index < chainTeachers.size(); index++) {
+                teacherCostCache[chainTeachers[index]] = newTeacherCosts[index];
+            }
 
             kempe::stats.accepted[kind]++;
 
@@ -2954,6 +3099,26 @@ namespace metrics {
     }
 }
 
+struct Snapshot {
+    vector<vector<vector<edge>>> graph; vector<vector<int>> teacherRoom, teacherRoomRank, roomOccupant; double total = 1e30;
+} bestSnapshot;
+
+void saveBest() {
+    bestSnapshot.graph = graph;
+    bestSnapshot.teacherRoom = teacherRoom;
+    bestSnapshot.teacherRoomRank = teacherRoomRank;
+    bestSnapshot.roomOccupant = roomOccupant;
+    bestSnapshot.total = total;
+}
+
+void restoreBest() {
+    graph = bestSnapshot.graph;
+    teacherRoom = bestSnapshot.teacherRoom;
+    teacherRoomRank = bestSnapshot.teacherRoomRank;
+    roomOccupant = bestSnapshot.roomOccupant;
+    total = bestSnapshot.total;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
 
@@ -2962,7 +3127,6 @@ int main(int argc, char** argv) {
     CLI::App app;
 
     app.add_option("--iterations", iterations);
-    app.add_option("--cooling", cooling);
 
     string weights = "null";
     app.add_option("--weights", weights);
@@ -2990,6 +3154,12 @@ int main(int argc, char** argv) {
     app.add_option("--kempe-window", kempeWindowPercent);
     app.add_option("--kempe-small", kempeSmallPercent);
     app.add_option("--kempe-units", kempe::MAX_UNITS);
+
+    double start = 0, end = 10.0;
+    int cycles = 1;
+
+    app.add_option("--start", start);
+    app.add_option("--end", end);
 
     CLI11_PARSE(app, argc, argv);
 
@@ -3238,13 +3408,29 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    total = getClassTotal();
+    const int firstClass = data.teachers.size() + 1;
+    const int lastClass = data.teachers.size() + data.classes.size();
 
-    for (int teacherID = 1; teacherID <= data.teachers.size(); teacherID++) {
-        total += teacherCost(teacherID);
+    classCostCache.assign(size, 0);
+    teacherCostCache.assign(size, 0);
 
-        total += Functions::classroomPriority(teacherID);
-    }
+    auto recomputeAll = [&]() {
+        total = 0;
+
+        for (int cls = firstClass; cls <= lastClass; cls++) {
+            classCostCache[cls] = getClassTotal(cls);
+
+            total += classCostCache[cls];
+        }
+
+        for (int teacherID = 1; teacherID <= (int) data.teachers.size(); teacherID++) {
+            teacherCostCache[teacherID] = teacherCost(teacherID);
+
+            total += teacherCostCache[teacherID] + Functions::classroomPriority(teacherID);
+        }
+    };
+
+    recomputeAll();
 
     auto state = [&](int step) {
         ostringstream stream;
@@ -3275,17 +3461,7 @@ int main(int argc, char** argv) {
         cout << points.str() << endl;
     };
 
-    for (iteration = 0; iteration < iterations; iteration++) {
-        temperature *= cooling;
-
-        if ((iteration + 1) % print == 0) {
-            if (iteration + 1 == print){
-                state(0);
-            }
-
-            state(iteration + 1);
-        }
-
+    auto step = [&]() {
         int type;
 
         if (kempePercent > 0 && randint(1, 100) <= kempePercent) {
@@ -3297,7 +3473,7 @@ int main(int argc, char** argv) {
             }
 
         } else {
-            type = randint(0, 3);
+            type = randint(0, data.classroomsEnable ? 3 : 2);
         }
 
         switch (type) {
@@ -3310,6 +3486,65 @@ int main(int argc, char** argv) {
             case 5: move::kempeChainTeacher(); break;
             case 6: move::kempeChainTeacherSmallDay(); break;
         }
+    };
+
+    if (start <= 0) {
+        temperature = 100;
+
+        calibrating = true;
+
+        int warm = min(iterations / 20, 200000);
+
+        for (int index = 0; index < warm; index++) {
+            step();
+        }
+
+        calibrating = false;
+
+        double average = calibrate ? calibrateSum / calibrate : 100.0;
+
+        start = max(10.0, average / 1.2);
+
+        recomputeAll();
+    }
+
+    saveBest();
+
+    cycles = max(1, cycles);
+
+    int per = max(1, iterations / cycles);
+
+    iteration = 0;
+
+    for (int cycle = 0; cycle < cycles; cycle++) {
+        double t0 = max(start * pow(0.5, cycle), end * 5);
+        double cool = pow(end / t0, 1.0 / per);
+
+        temperature = t0;
+
+        for (int index = 0; index < per; index++, iteration++) {
+            temperature *= cool;
+
+            if ((iteration + 1) % print == 0) {
+                if (iteration + 1 == print) {
+                    state(0);
+                }
+
+                state(iteration + 1);
+            }
+
+            step();
+        }
+
+        recomputeAll();
+
+        if (total < bestSnapshot.total) {
+            saveBest();
+        }
+    }
+
+    if (bestSnapshot.total < total) {
+        restoreBest();
     }
 
     cout << moves << " " << total << endl;

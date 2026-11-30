@@ -13,8 +13,7 @@
     },
 
     "parameters": {
-        "iterations": 100000000,
-        "cooling": 0.9999999
+        "iterations": 100000000
     },
 
     "kempe": {

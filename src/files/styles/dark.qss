@@ -41,3 +41,11 @@ QToolTip {
     border-radius: 3px;
     font-size: 13px;
 }
+
+ChartWidget {
+    qproperty-hoverBackground: rgba(43, 43, 43, 235);
+    qproperty-hoverBorder: #555555;
+    qproperty-hoverText: #ffffff;
+    qproperty-hoverLine: rgba(255, 255, 255, 140);
+    qproperty-hoverRadius: 1;
+}

@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import QWidget
-from PySide6.QtCore import Qt, QPointF, QRectF
+from PySide6.QtCore import Qt, QPointF, QRectF, Property
 from PySide6.QtGui import QPainter, QColor, QPen, QPainterPath, QFont, QFontMetrics, QPalette
 
 from src.modules.translate import translate
@@ -67,6 +67,14 @@ class ChartWidget(QWidget):
 
         self.setFont(font)
 
+        self._hoverBackground = QColor()
+        self._hoverBorder = QColor()
+
+        self._hoverText = QColor()
+        self._hoverLine = QColor()
+
+        self._hoverRadius = 1
+
         self.names = list(names) + [TOTAL]
         self.count = len(names)
 
@@ -88,6 +96,50 @@ class ChartWidget(QWidget):
 
         self.legendRects = {}
 
+    def getHoverBackground(self) -> QColor:
+        return self._hoverBackground
+
+    def setHoverBackground(self, value: QColor) -> None:
+        self._hoverBackground = QColor(value)
+        self.update()
+
+    def getHoverBorder(self) -> QColor:
+        return self._hoverBorder
+
+    def setHoverBorder(self, value: QColor) -> None:
+        self._hoverBorder = QColor(value)
+        self.update()
+
+    def getHoverText(self) -> QColor:
+        return self._hoverText
+
+    def setHoverText(self, value: QColor) -> None:
+        self._hoverText = QColor(value)
+        self.update()
+
+    def getHoverLine(self) -> QColor:
+        return self._hoverLine
+
+    def setHoverLine(self, value: QColor) -> None:
+        self._hoverLine = QColor(value)
+        self.update()
+
+    def getHoverRadius(self) -> int:
+        return self._hoverRadius
+
+    def setHoverRadius(self, value: int) -> None:
+        self._hoverRadius = int(value)
+
+        self.update()
+
+    hoverBackground = Property(QColor, getHoverBackground, setHoverBackground)
+    hoverBorder = Property(QColor, getHoverBorder, setHoverBorder)
+
+    hoverText = Property(QColor, getHoverText, setHoverText)
+    hoverLine = Property(QColor, getHoverLine, setHoverLine)
+
+    hoverRadius = Property(int, getHoverRadius, setHoverRadius)
+
     def setNames(self, names: list) -> None:
         if list(names) + [TOTAL] == self.names:
             return
@@ -104,10 +156,12 @@ class ChartWidget(QWidget):
 
         self.xs = []
         self.temperatures = []
+
         self.series = {name: [] for name in self.names}
 
         self.viewMin = None
         self.viewMax = None
+
         self.hover = None
 
         self.update()
@@ -179,6 +233,7 @@ class ChartWidget(QWidget):
 
             for value in self.series[name][first:last]:
                 top = value if top is None else max(top, value)
+
                 bottom = min(bottom, value)
 
         if top is None:
@@ -282,7 +337,8 @@ class ChartWidget(QWidget):
 
             x = self.toPixel(rect, self.xs[index], yr[0], xr, yr).x()
 
-            painter.setPen(QPen(text, 1, Qt.DashLine))
+            lineColor = self._hoverLine if self._hoverLine.isValid() else text
+            painter.setPen(QPen(lineColor, 1, Qt.DashLine))
             painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
 
             for name in self.names:
@@ -310,14 +366,22 @@ class ChartWidget(QWidget):
 
             box = QRectF(left, rect.top() + 6, width, height)
 
-            background = QColor(palette.color(QPalette.ToolTipBase))
-            background.setAlpha(235)
+            if self._hoverBackground.isValid():
+                background = QColor(self._hoverBackground)
 
-            painter.setPen(QPen(grid, 1))
+            else:
+                background = QColor(palette.color(QPalette.ToolTipBase))
+                background.setAlpha(235)
+
+            borderColor = self._hoverBorder if self._hoverBorder.isValid() else grid
+            textColor = self._hoverText if self._hoverText.isValid() else palette.color(QPalette.ToolTipText)
+
+            painter.setPen(QPen(borderColor, 1))
+
             painter.setBrush(background)
-            painter.drawRoundedRect(box, 4, 4)
+            painter.drawRoundedRect(box, self._hoverRadius, self._hoverRadius)
 
-            painter.setPen(palette.color(QPalette.ToolTipText))
+            painter.setPen(textColor)
 
             for number, line in enumerate(lines):
                 painter.drawText(QPointF(box.left() + 7, box.top() + 4 + metrics.ascent() + number * (metrics.height() + 2)), line)
@@ -508,7 +572,6 @@ class ChartWidget(QWidget):
             return
 
         span = min(max(high - low, full / 500), full)
-
         low = min(max(low, bounds[0]), bounds[1] - span)
 
         if span >= full:
