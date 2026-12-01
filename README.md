@@ -11,8 +11,6 @@
 ![License](https://img.shields.io/badge/license-GPLv3-blue.svg)
 ![Stars](https://img.shields.io/github/stars/artyom7774/Schedule?style=flat)
 
-<img src="documentation/demo.gif" alt="Demo: fill in data, press Run, get a timetable" width="800">
-
 </div>
 
 ---
@@ -79,6 +77,11 @@ for i in range(ITERATIONS):
 
 return schedule
 ```
+
+### Program structure
+
+<img src="documentation/structure.png" alt="SuperZavych" width="100%">
+
 
 ### What "good" means
 
