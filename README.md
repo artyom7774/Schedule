@@ -78,10 +78,9 @@ for i in range(ITERATIONS):
 return schedule
 ```
 
-### Program structure
+### Program structure (By Claude Sonnet 5.5)
 
-<img src="documentation/structure.png" alt="SuperZavych" width="100%">
-
+<img src="documentation/structure.svg" alt="SuperZavych" width="100%">
 
 ### What "good" means
 
