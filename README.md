@@ -80,8 +80,6 @@ for i in range(ITERATIONS):
 return schedule
 ```
 
-[Replace with a snippet or description of your real implementation. Mention what a "move" is in your graph model, and how you pick T_START and T_END.]
-
 ### What "good" means
 
 Every candidate timetable gets a score: a sum of penalties, each multiplied by a weight you can change. The algorithm tries to push the score down.
