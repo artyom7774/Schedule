@@ -2439,7 +2439,7 @@ namespace move {
 
         float newCost1 = getClassTotal(cls1);
         float newCost2 = getClassTotal(cls2);
-        
+
         float after = newCost1 + newCost2;
 
         for (int teacherID : involved) {
@@ -3099,6 +3099,393 @@ namespace metrics {
     }
 }
 
+namespace tabu {
+    bool enabled = true;
+
+    int MAX_LEVEL   = 9;
+    int FULL_LEVELS = 5;
+    int CALLS_MULT  = 2;
+
+    long long FORCED_LIMIT = -1;
+
+    struct Unit {
+        int cls = 0, slot = 0, subject = 0;
+
+        vector<int> ids, rooms, ranks;
+    };
+
+    struct Record {
+        bool placed;
+
+        Unit unit;
+    };
+
+    vector<Record> journal;
+
+    unordered_set<long long> frozen;
+    unordered_set<long long> tabuSet;
+
+    deque<long long> tabuQueue;
+
+    long long calls = 0, maxCalls = 0;
+
+    long long tabuCapacity = 0;
+    long long forcedDone = 0;
+
+    inline long long unitKey(int cls, int slot, int subject) {
+        return ((long long) cls * SLOTS + slot) * 4096LL + subject;
+    }
+
+    void init(int lessonsCount) {
+        maxCalls = (long long) CALLS_MULT * max(1, lessonsCount);
+
+        if (FORCED_LIMIT < 0) {
+            FORCED_LIMIT = 10LL * max(1, lessonsCount);
+        }
+
+        tabuCapacity = (long long) max(1, lessonsCount) * JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY;
+
+        tabuQueue.clear();
+        tabuSet.clear();
+
+        journal.clear();
+        frozen.clear();
+
+        forcedDone = 0;
+    }
+
+    Unit capture(int cls, int slot, int subject) {
+        Unit unit;
+
+        unit.cls = cls;
+        unit.slot = slot;
+
+        unit.subject = subject;
+
+        for (const edge& connection : graph[cls][slot]) {
+            if (connection.value == subject) {
+                unit.ids.push_back(connection.id);
+
+                unit.rooms.push_back(teacherRoom[connection.id][slot]);
+                unit.ranks.push_back(teacherRoomRank[connection.id][slot]);
+            }
+        }
+
+        return unit;
+    }
+
+    void remove(const Unit& unit) {
+        vector<edge>& edges = graph[unit.cls][unit.slot];
+
+        edges.erase(remove_if(edges.begin(), edges.end(), [&](const edge& connection) {
+            return connection.value == unit.subject;
+
+        }), edges.end());
+
+        for (int id : unit.ids) {
+            graph[id][unit.slot].clear();
+
+            releaseRoom(id, unit.slot);
+        }
+    }
+
+    void restore(const Unit& unit) {
+        for (size_t index = 0; index < unit.ids.size(); index++) {
+            int id = unit.ids[index];
+
+            graph[id][unit.slot] = {edge(unit.cls, unit.subject)};
+            graph[unit.cls][unit.slot].push_back(edge(id, unit.subject));
+
+            if (unit.rooms[index] > 0) {
+                roomOccupant[unit.rooms[index]][unit.slot] = id;
+
+                teacherRoom[id][unit.slot] = unit.rooms[index];
+                teacherRoomRank[id][unit.slot] = unit.ranks[index];
+            }
+        }
+    }
+
+    void undo(size_t mark) {
+        while (journal.size() > mark) {
+            Record record = std::move(journal.back());
+
+            journal.pop_back();
+
+            if (record.placed) {
+                remove(record.unit);
+
+                frozen.erase(unitKey(record.unit.cls, record.unit.slot, record.unit.subject));
+
+            } else {
+                restore(record.unit);
+            }
+        }
+    }
+
+    Lesson lessonFromUnit(const Unit& unit) {
+        return Lesson(unit.cls, DATA->classShiftOffset[unit.cls], unit.ids, unit.subject, classNameByID[unit.cls], subjectNameByID[unit.subject]);
+    }
+
+    inline bool free(const Lesson& item, int slot) {
+        if (!canPlaceLesson(item.cls, slot, item.subjectID, item.ids)) {
+            return false;
+        }
+
+        for (int teacherID : item.ids) {
+            if (!teacherIsAllowed[teacherID][slot] || occupied(teacherID, slot)) {
+                return false;
+            }
+
+            if (findRoomForTeacher(teacherID, item.subjectID, slot) == -1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    bool conflicts(const Lesson& item, int slot, vector<Unit>& out) {
+        out.clear();
+
+        if (slotBlocked(item.cls, slot)) {
+            return false;
+        }
+
+        for (int teacherID : item.ids) {
+            if (!teacherIsAllowed[teacherID][slot] || teacherShiftConflict(teacherID, slot)) {
+                return false;
+            }
+        }
+
+        auto add = [&](int cls, int subject) -> bool {
+            if (subjectLocked(cls, slot, subject)) {
+                return false;
+            }
+
+            if (frozen.count(unitKey(cls, slot, subject))) {
+                return false;
+            }
+
+            for (const Unit& existing : out) {
+                if (existing.cls == cls && existing.subject == subject) {
+                    return true;
+                }
+            }
+
+            out.push_back(capture(cls, slot, subject));
+
+            return true;
+        };
+
+        for (int teacherID : item.ids) {
+            if (occupied(teacherID, slot)) {
+                const edge& other = graph[teacherID][slot][0];
+
+                if (!add(other.id, other.value)) {
+                    return false;
+                }
+            }
+        }
+
+        vector<int> classSubjects;
+
+        for (const edge& connection : graph[item.cls][slot]) {
+            classSubjects.push_back(connection.value);
+        }
+
+        for (int subject : classSubjects) {
+            if (!kempe::pairCompatible(item.cls, item.subjectID, subject)) {
+                if (!add(item.cls, subject)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    struct Candidate {
+        int slot, key;
+
+        vector<Unit> units;
+    };
+
+    void collect(const Lesson& item, vector<Candidate>& result, bool useTabu) {
+        vector<Unit> units;
+
+        for (int slot = item.base; slot < item.base + JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY; slot++) {
+            if (useTabu && tabuSet.count(unitKey(item.cls, slot, item.subjectID))) {
+                continue;
+            }
+
+            if (!conflicts(item, slot, units)) {
+                continue;
+            }
+
+            result.push_back({slot, (int) units.size() * 4096 + randint(0, 4095), units});
+        }
+
+        sort(result.begin(), result.end(), [](const Candidate& a, const Candidate& b) {
+            return a.key < b.key;
+        });
+    }
+
+    bool place(const Lesson& item, int level) {
+        if (++calls > maxCalls) {
+            return false;
+        }
+
+        vector<int> freeSlots;
+
+        for (int slot = item.base; slot < item.base + JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY; slot++) {
+            if (free(item, slot)) {
+                freeSlots.push_back(slot);
+            }
+        }
+
+        if (!freeSlots.empty()) {
+            int slot = freeSlots[randint(0, freeSlots.size() - 1)];
+
+            placeLesson(item, slot);
+
+            journal.push_back({true, capture(item.cls, slot, item.subjectID)});
+            frozen.insert(unitKey(item.cls, slot, item.subjectID));
+
+            return true;
+        }
+
+        if (level >= MAX_LEVEL) {
+            return false;
+        }
+
+        vector<Candidate> candidates;
+
+        collect(item, candidates, false);
+
+        size_t limit = level >= FULL_LEVELS ? min<size_t>(1, candidates.size()) : candidates.size();
+
+        for (size_t index = 0; index < limit; index++) {
+            Candidate& candidate = candidates[index];
+
+            size_t mark = journal.size();
+
+            for (const Unit& unit : candidate.units) {
+                journal.push_back({false, unit});
+
+                remove(unit);
+            }
+
+            if (!free(item, candidate.slot)) {
+                undo(mark);
+
+                continue;
+            }
+
+            placeLesson(item, candidate.slot);
+
+            journal.push_back({true, capture(item.cls, candidate.slot, item.subjectID)});
+            frozen.insert(unitKey(item.cls, candidate.slot, item.subjectID));
+
+            bool ok = true;
+
+            for (const Unit& unit : candidate.units) {
+                if (!place(lessonFromUnit(unit), level + 1)) {
+                    ok = false;
+
+                    break;
+                }
+            }
+
+            if (ok) {
+                return true;
+            }
+
+            undo(mark);
+
+            if (calls >= maxCalls) {
+                break;
+            }
+        }
+
+        return false;
+    }
+
+    void add(long long key) {
+        if (tabuSet.insert(key).second) {
+            tabuQueue.push_back(key);
+
+            while ((long long) tabuQueue.size() > tabuCapacity) {
+                tabuSet.erase(tabuQueue.front());
+
+                tabuQueue.pop_front();
+            }
+        }
+    }
+
+    bool force(const Lesson& item, vector<Lesson>& pending) {
+        if (forcedDone >= FORCED_LIMIT) {
+            return false;
+        }
+
+        vector<Candidate> candidates;
+
+        collect(item, candidates, true);
+
+        for (Candidate& candidate : candidates) {
+            size_t mark = journal.size();
+
+            for (const Unit& unit : candidate.units) {
+                journal.push_back({false, unit});
+                remove(unit);
+            }
+
+            if (!free(item, candidate.slot)) {
+                undo(mark);
+
+                continue;
+            }
+
+            placeLesson(item, candidate.slot);
+
+            journal.clear();
+            frozen.clear();
+
+            add(unitKey(item.cls, candidate.slot, item.subjectID));
+
+            for (const Unit& unit : candidate.units) {
+                pending.push_back(lessonFromUnit(unit));
+            }
+
+            forcedDone++;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    bool emplace(const Lesson& item, vector<Lesson>& pending) {
+        calls = 0;
+
+        journal.clear();
+        frozen.clear();
+
+        if (place(item, 0)) {
+            journal.clear();
+            frozen.clear();
+
+            return true;
+        }
+
+        undo(0);
+
+        journal.clear();
+        frozen.clear();
+
+        return force(item, pending);
+    }
+}
+
 struct Snapshot {
     vector<vector<vector<edge>>> graph; vector<vector<int>> teacherRoom, teacherRoomRank, roomOccupant; double total = 1e30;
 } bestSnapshot;
@@ -3145,6 +3532,9 @@ int main(int argc, char** argv) {
     app.add_option("--fair", TEACHER_FAIR);
 
     app.add_option("--seed", SEED);
+
+    app.add_option("--tabu", tabu::enabled);
+    app.add_option("--tabu-depth", tabu::MAX_LEVEL);
 
     int kempePercent = 20;
     int kempeWindowPercent = 50;
@@ -3333,6 +3723,18 @@ int main(int argc, char** argv) {
         locked[constant.cls][constant.slot].insert(constant.subjectID);
     }
 
+    {
+        int count = pending.size();
+
+        for (const Constant& constant : data.constants) {
+            (void) constant;
+
+            count++;
+        }
+
+        tabu::init(count);
+    }
+
     while (!pending.empty()) {
         int best = -1;
 
@@ -3387,6 +3789,10 @@ int main(int argc, char** argv) {
         pending.erase(pending.begin() + best);
 
         if (bestCandidates.empty()) {
+            if (tabu::enabled && tabu::emplace(item, pending)) {
+                continue;
+            }
+
             cout << "[WARNING] no common free slot for " << item.className << " / " << item.subjectName << "\n";
 
             unplaced++;

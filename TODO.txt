@@ -17,7 +17,7 @@
 + добавить для истории ИИ код который он написал
 + добавить повтор запроса при 503
 + добавить к запросу ИИ постоянный файл settings.json
-- добавить в Run параметр iterations
++ добавить в Run параметр iterations
 
 + добавить кнопку экспортировать проект
 + иишка
@@ -46,12 +46,6 @@
 - около 10 запросов на 1 вопрос
 6. (4, 5) использовать LLM для сравнения
 
-- сделать что бы в меню обработки была поддержка кабинетов если они включены
++ сделать что бы в меню обработки была поддержка кабинетов если они включены
 
-- fixed bug with set number of shifts in settings menu
-- remove lessonShiftCrossing parameter (now this is hard limitation)
-- function for adding classrooms in edit menu
-- graph for soft parameters in run menu
-- update AI responce
-- update run and edit menu
-- fixed bug with weights settings
+- add tabu search for initial lesson arrangement
