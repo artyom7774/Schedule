@@ -3106,6 +3106,9 @@ namespace tabu {
     int FULL_LEVELS = 5;
     int CALLS_MULT  = 2;
 
+    int MOVE_LEVEL = 8;
+    long long MOVE_CALLS = 40;
+
     long long FORCED_LIMIT = -1;
 
     struct Unit {
@@ -3484,6 +3487,152 @@ namespace tabu {
 
         return force(item, pending);
     }
+
+    void ejection() {
+        const Data& data = *DATA;
+
+        int shift = randint(0, NUMBER_OF_SHIFTS - 1);
+
+        const vector<int>& shiftClasses = data.classesByShift[shift];
+
+        if (shiftClasses.empty()) {
+            return;
+        }
+
+        int week = JOB_WEEK_LENGTH * MAX_LESSON_IN_DAY;
+
+        int cls  = shiftClasses[randint(0, shiftClasses.size() - 1)];
+        int slot = shift * week + randint(0, week - 1);
+
+        if (!occupied(cls, slot)) {
+            return;
+        }
+
+        SubjectSet subjects = slotSubjects(cls, slot);
+
+        int subject = subjects.values[randint(0, subjects.size - 1)];
+
+        if (subjectLocked(cls, slot, subject)) {
+            return;
+        }
+
+        journal.clear();
+        frozen.clear();
+
+        Unit original = capture(cls, slot, subject);
+
+        journal.push_back({false, original});
+        remove(original);
+
+        int savedLevel = MAX_LEVEL;
+        long long savedMaxCalls = maxCalls;
+
+        MAX_LEVEL = MOVE_LEVEL;
+        maxCalls  = MOVE_CALLS;
+        calls     = 0;
+
+        bool ok = place(lessonFromUnit(original), 0);
+
+        MAX_LEVEL = savedLevel;
+        maxCalls  = savedMaxCalls;
+
+        if (!ok) {
+            undo(0);
+
+            journal.clear();
+            frozen.clear();
+
+            return;
+        }
+
+        if (journal.size() == 2 && journal[1].unit.slot == slot) {
+            undo(0);
+
+            journal.clear();
+            frozen.clear();
+
+            return;
+        }
+
+        moves++;
+
+        static vector<int> affectedClasses, affectedTeachers;
+        static vector<float> newClassCosts, newTeacherCosts;
+
+        affectedClasses.clear();
+        affectedTeachers.clear();
+
+        float rankBefore = 0, rankAfter = 0;
+
+        for (const Record& record : journal) {
+            affectedClasses.push_back(record.unit.cls);
+
+            for (int id : record.unit.ids) {
+                affectedTeachers.push_back(id);
+            }
+
+            for (int rank : record.unit.ranks) {
+                (record.placed ? rankAfter : rankBefore) += rank;
+            }
+        }
+
+        sort(affectedClasses.begin(), affectedClasses.end());
+        affectedClasses.erase(unique(affectedClasses.begin(), affectedClasses.end()), affectedClasses.end());
+
+        sort(affectedTeachers.begin(), affectedTeachers.end());
+        affectedTeachers.erase(unique(affectedTeachers.begin(), affectedTeachers.end()), affectedTeachers.end());
+
+        float before = Weights::classroomPriority * rankBefore;
+
+        for (int c : affectedClasses) {
+            before += classCostCache[c];
+        }
+
+        for (int t : affectedTeachers) {
+            before += teacherCostCache[t];
+        }
+
+        newClassCosts.clear();
+        newTeacherCosts.clear();
+
+        float after = Weights::classroomPriority * rankAfter;
+
+        for (int c : affectedClasses) {
+            float cost = getClassTotal(c);
+
+            newClassCosts.push_back(cost);
+
+            after += cost;
+        }
+
+        for (int t : affectedTeachers) {
+            float cost = teacherCost(t);
+
+            newTeacherCosts.push_back(cost);
+
+            after += cost;
+        }
+
+        float delta = after - before;
+
+        if (accept(delta, temperature)) {
+            total += delta;
+
+            for (size_t i = 0; i < affectedClasses.size(); i++) {
+                classCostCache[affectedClasses[i]] = newClassCosts[i];
+            }
+
+            for (size_t i = 0; i < affectedTeachers.size(); i++) {
+                teacherCostCache[affectedTeachers[i]] = newTeacherCosts[i];
+            }
+
+        } else {
+            undo(0);
+        }
+
+        journal.clear();
+        frozen.clear();
+    }
 }
 
 struct Snapshot {
@@ -3536,14 +3685,20 @@ int main(int argc, char** argv) {
     app.add_option("--tabu", tabu::enabled);
     app.add_option("--tabu-depth", tabu::MAX_LEVEL);
 
+    int tabuPercent = 5;
+
+    app.add_option("--tabu-move-chance", tabuPercent);
+    app.add_option("--tabu-move-depth",  tabu::MOVE_LEVEL);
+    app.add_option("--tabu-move-calls",  tabu::MOVE_CALLS);
+
     int kempePercent = 20;
     int kempeWindowPercent = 50;
     int kempeSmallPercent = 20;
 
     app.add_option("--kempe-chance", kempePercent);
     app.add_option("--kempe-window", kempeWindowPercent);
-    app.add_option("--kempe-small", kempeSmallPercent);
-    app.add_option("--kempe-units", kempe::MAX_UNITS);
+    app.add_option("--kempe-small",  kempeSmallPercent);
+    app.add_option("--kempe-units",  kempe::MAX_UNITS);
 
     double start = 0, end = 10.0;
     int cycles = 1;
@@ -3755,6 +3910,7 @@ int main(int argc, char** argv) {
                 for (int teacherID : item.ids) {
                     if (!teacherIsAllowed[teacherID][slot] || occupied(teacherID, slot)) {
                         ok = false;
+
                         break;
                     }
                 }
@@ -3763,6 +3919,7 @@ int main(int argc, char** argv) {
                     for (int teacherID : item.ids) {
                         if (findRoomForTeacher(teacherID, item.subjectID, slot) == -1) {
                             ok = false;
+
                             break;
                         }
                     }
@@ -3870,7 +4027,10 @@ int main(int argc, char** argv) {
     auto step = [&]() {
         int type;
 
-        if (kempePercent > 0 && randint(1, 100) <= kempePercent) {
+        if (tabu::enabled && tabuPercent > 0 && randint(1, 100) <= tabuPercent) {
+            type = 7;
+
+        } else if (kempePercent > 0 && randint(1, 100) <= kempePercent) {
             if (randint(1, 100) <= kempeSmallPercent) {
                 type = 6;
 
@@ -3891,6 +4051,8 @@ int main(int argc, char** argv) {
             case 4: move::kempeChainRandom(); break;
             case 5: move::kempeChainTeacher(); break;
             case 6: move::kempeChainTeacherSmallDay(); break;
+
+            case 7: tabu::ejection(); break;
         }
     };
 
