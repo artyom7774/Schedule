@@ -1163,11 +1163,11 @@ struct Weights {
     inline static float equalLessons = 100;
     inline static float notEqualsLessonsCountOnDay = 100;
     inline static float lessonsEmptySlots = 250;
-    inline static float daysByHard = 2;
+    inline static float daysByHard = 5;
     inline static float teacherFreeTime = 50;
     inline static float teacherSmallDay = 10;
     inline static float groupBonus = 10;
-    inline static float profileGaps = 200;
+    inline static float profileGaps = 500;
     inline static float classroomPriority = 50;
     inline static float teacherLessonLimit = 25;
 
