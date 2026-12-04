@@ -16,7 +16,7 @@ on:
         description: "Iterations in the baseline run"
         default: "100000000"
 
-      print_every:
+      print:
         description: "How often the solver prints a [PRINT] line"
         default: "1000000"
 
@@ -31,7 +31,7 @@ env:
   BENCH_INPUT: ${{ inputs.input }}
   BENCH_EXP: ${{ inputs.exp }}
   BENCH_ITERATIONS: ${{ inputs.iterations }}
-  BENCH_PRINT: ${{ inputs.print_every }}
+  BENCH_PRINT: ${{ inputs.print }}
 
 defaults:
   run:
