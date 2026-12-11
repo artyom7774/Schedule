@@ -48,4 +48,5 @@
 
 + сделать что бы в меню обработки была поддержка кабинетов если они включены
 
-- add tabu search for initial lesson arrangement
+- fixed bug with displaying "group" menu
+

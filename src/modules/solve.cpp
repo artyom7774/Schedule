@@ -1100,7 +1100,7 @@ bool verifyRooms() {
 
     bool ok = true;
 
-    for (int teacherID = 1; teacherID <= (int)data.teachers.size(); teacherID++) {
+    for (int teacherID = 1; teacherID <= data.teachers.size(); teacherID++) {
         for (int slot = 0; slot < SLOTS; slot++) {
             int room = teacherRoom[teacherID][slot];
 
@@ -1556,7 +1556,7 @@ vector<float> getPrintPoint() {
 
     vector<float> teacherPoint(4, 0);
 
-    for (int teacherID = 1; teacherID <= (int) data.teachers.size(); teacherID++) {
+    for (int teacherID = 1; teacherID <= data.teachers.size(); teacherID++) {
         vector<float> temp = getTeacherPoint(teacherID);
 
         for (int index = 0; index < 4; index++) {
@@ -3829,7 +3829,7 @@ int main(int argc, char** argv) {
             total += classCostCache[cls];
         }
 
-        for (int teacherID = 1; teacherID <= (int) data.teachers.size(); teacherID++) {
+        for (int teacherID = 1; teacherID <= data.teachers.size(); teacherID++) {
             teacherCostCache[teacherID] = teacherCost(teacherID);
 
             total += teacherCostCache[teacherID] + Functions::classroomPriority(teacherID);

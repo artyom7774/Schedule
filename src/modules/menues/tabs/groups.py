@@ -1,9 +1,10 @@
-from PySide6.QtWidgets import QWidget, QTableWidget, QTableWidgetItem, QComboBox, QPushButton, QInputDialog, QMenu, QMessageBox
+from PySide6.QtWidgets import QWidget, QTableWidget, QTableWidgetItem, QComboBox, QPushButton, QInputDialog, QMenu, QMessageBox, QAbstractItemView
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 from src.variables import *
 
+import threading
 import json
 
 
@@ -33,6 +34,7 @@ class TabGroups(QWidget):
         self.addGroupButton.setFont(FONT)
 
         self.groupsTable = QTableWidget(len(self.subjects), 0, self)
+        self.groupsTable.setSelectionMode(QAbstractItemView.NoSelection)
         self.groupsTable.cellClicked.connect(self.groupsTableCellClicked)
 
         self.groupsTable.setStyleSheet("""QHeaderView::section { padding-right: -12px; }""")
@@ -49,6 +51,8 @@ class TabGroups(QWidget):
         horizontalHeader = self.groupsTable.horizontalHeader()
         horizontalHeader.setContextMenuPolicy(Qt.CustomContextMenu)
         horizontalHeader.customContextMenuRequested.connect(self.context)
+
+        self.lock = threading.Lock()
 
         self.load()
 
@@ -102,7 +106,7 @@ class TabGroups(QWidget):
 
                 self.groupsTable.setItem(row, col, item)
 
-        self.groupsTable.resizeColumnsToContents()
+        # self.groupsTable.resizeColumnsToContents()
 
         if "groups_scroll" in self.window.objects:
             self.groupsTable.verticalScrollBar().setValue(self.window.objects["groups_scroll"])
